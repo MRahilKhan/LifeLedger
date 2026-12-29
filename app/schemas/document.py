@@ -1,15 +1,23 @@
-from pydantic import BaseModel, field_validator
-from datetime import date
-from pydantic import ConfigDict
-from datetime import datetime
+from datetime import date, datetime
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
 
 class DocumentCreate(BaseModel):
-    name: str
+    name: str = Field(min_length=1)
     category_id: int | None = None
     issuer: str | None = None
     issue_date: date | None = None
     expiry_date: date | None = None
     notes: str | None = None
+
+    @field_validator("name")
+    @classmethod
+    def validate_name(cls, value):
+        if not value.strip():
+            raise ValueError("Document name cannot be empty")
+
+        return value
 
     @field_validator("expiry_date")
     @classmethod
@@ -31,8 +39,6 @@ class DocumentUpdate(BaseModel):
     notes: str | None = None
 
 
-
-
 class DocumentResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
@@ -47,9 +53,11 @@ class DocumentResponse(BaseModel):
     created_at: datetime | None
     updated_at: datetime | None
 
+
 class DocumentMutationResponse(BaseModel):
     message: str
     document: DocumentResponse
+
 
 class DocumentDeleteResponse(BaseModel):
     message: str

@@ -316,6 +316,36 @@ def test_create_category(client):
     assert response.json()["name"] == "Identity Documents"
     assert response.json()["user_id"] > 0
 
+def test_create_category_with_empty_name(client):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Empty Category Name User",
+            "email": "emptycategoryname@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "emptycategoryname@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for name in ["", "   "]:
+        response = client.post(
+            "/categories",
+            headers=headers,
+            json={"name": name}
+        )
+
+        assert response.status_code == 422
+
 
 def test_get_categories(client):
     # Register user
@@ -960,6 +990,35 @@ def test_create_document_with_invalid_category(client):
     assert response.status_code == 404
     assert response.json()["detail"] == "Category not found for this user"
 
+def test_create_document_with_empty_name(client):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Empty Document Name User",
+            "email": "emptydocname@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "emptydocname@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    for name in ["", "   "]:
+        response = client.post(
+            "/documents",
+            headers=headers,
+            json={"name": name}
+        )
+
+        assert response.status_code == 422
 
 def test_update_document_with_empty_data(client):
     # Register user
