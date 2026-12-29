@@ -1,141 +1,268 @@
-# LifeLedger – Requirements
+LifeLedger – Software Requirements
 
-## 1. Functional Requirements
+1. Project Description
 
-### 1.1 User Authentication
+LifeLedger is a personal document and expiry management application. It is intended to help users store important document information, organise records into categories and keep track of expiry dates and renewals.
 
-- Users can register with their full name, email and password.
-- Users can log in using their registered credentials.
-- Passwords must be securely hashed before storage.
-- Authentication must use secure access tokens.
-- Each user can access only their own records and categories.
+The application is being developed with Python, FastAPI and PostgreSQL.
 
-### 1.2 Document Management
+This document defines the functional and non-functional requirements, together with the implementation status of each major feature.
 
-- Users can create new documents.
-- Users can view all their own documents.
-- Users can update existing documents.
-- Users can delete their documents.
-- Each document can contain:
-  - Name
-  - Category
-  - Issuer
-  - Issue date
-  - Expiry date
-  - Notes
-- Category, issuer, issue date, expiry date and notes are optional.
-- Document names cannot be empty or contain only whitespace.
-- Expiry date must be later than issue date.
-- Empty update requests must be rejected.
-- Users cannot assign documents to another user's category.
+2. Functional Requirements
 
-### 1.3 Category Management
+2.1 User Authentication
 
-- Users can organize documents into categories.
-- Users can create, update and delete categories.
-- A category can contain multiple documents.
-- Users cannot access or modify another user's categories.
+The system must:
 
-### 1.4 Expiry Tracking
+* Allow users to register with their full name, email address and password.
+* Allow registered users to log in using their credentials.
+* Store passwords as secure hashes rather than plain text.
+* Generate access tokens after successful authentication.
+* Validate access tokens before allowing access to protected endpoints.
+* Restrict users to their own documents and categories.
 
-- The system must calculate the status of each document.
-- Statuses include:
-  - Active
-  - Expiring Soon
-  - Expired
+2.2 Document Management
 
-### 1.5 Reminder Management
+The system must allow authenticated users to:
 
-- Users can configure reminders before expiry.
-- The system must identify upcoming reminders.
-- Completed or cancelled reminders should not be triggered again.
+* Create document records.
+* Retrieve their own documents.
+* Update existing document records.
+* Delete their documents.
+* Associate documents with their own categories.
 
-### 1.6 Notifications
+Each document can contain:
 
-- Users can view notifications.
-- Notifications should indicate upcoming or expired documents.
-- Users can mark notifications as read.
+Field	Requirement
+Name	Required
+Category	Optional
+Issuer	Optional
+Issue date	Optional
+Expiry date	Optional
+Notes	Optional
 
-### 1.7 Renewal History
+Validation requirements:
 
-- The system must maintain previous renewal information.
-- Users can view the renewal history of a document.
+* Document names must not be empty or contain only whitespace.
+* Expiry dates must be later than issue dates when both dates are provided.
+* Empty update requests must be rejected.
+* Users must not assign documents to categories owned by another user.
+* Users must not retrieve, update or delete another user’s documents.
 
-### 1.8 Dashboard
+2.3 Category Management
 
-- Display total documents.
-- Display active documents.
-- Display documents expiring soon.
-- Display expired documents.
-- Display recently updated documents.
+The system must allow authenticated users to:
 
-## 2. Non-Functional Requirements
+* Create categories.
+* Retrieve their existing categories.
+* Update category details.
+* Delete categories.
+* Organise multiple documents under one category.
 
-### 2.1 Security
+Additional requirements:
 
-- Passwords must never be stored as plain text.
-- Sensitive configuration must be stored in environment variables.
-- APIs must validate incoming data.
-- Users must not access another user's records.
-- Authentication tokens must be validated before accessing protected endpoints.
+* Category names must not be empty or contain only whitespace.
+* Category names must be unique for each user.
+* Users must not access or modify categories belonging to other users.
+* Deleting a category must not delete its associated documents. Those documents should remain available without a category.
 
-### 2.2 Performance
+2.4 Expiry Tracking
 
-- Database queries should be optimized.
-- Pagination should be supported for large document lists.
+The system must support monitoring document expiry dates.
 
-### 2.3 Reliability
+The intended expiry statuses are:
 
-- Database transactions should protect important operations.
-- Errors should be handled properly.
-- Important operations should be logged.
+* Active: The document has not reached its expiry date.
+* Expiring Soon: The document is approaching its expiry date within a configured warning period.
+* Expired: The expiry date has passed.
 
-### 2.4 Maintainability
+Documents without an expiry date should not be classified as expired.
 
-- Code should follow a modular structure.
-- Business logic should be separated from API routes.
-- Database changes should use migrations.
-- Automated tests should verify important application functionality.
+The warning period and expiry-status calculation rules must be defined when this functionality is implemented.
 
-## 3. Initial Project Scope
+2.5 Reminder Management
 
-The first version will include:
+The system must eventually allow users to:
 
-- User registration and authentication.
-- Document CRUD operations.
-- Category management.
-- User-specific data access.
-- Input validation.
-- Expiry date validation.
-- Basic expiry status calculation.
-- Basic reminders.
-- Dashboard statistics.
+* Configure reminders before a document expires.
+* Store reminder dates.
+* Identify reminders that are due.
+* Track reminder status.
+* Cancel reminders when they are no longer required.
 
-Advanced notification delivery and additional features can be introduced later.
+Completed or cancelled reminders must not be processed again.
 
-## 4. Current Development Status
+2.6 Notifications
 
-### Implemented
+The system should provide notifications related to important document events.
 
-- User registration.
-- User login.
-- Password hashing.
-- JWT authentication.
-- User-specific document access.
-- Document creation, retrieval, updating and deletion.
-- Category creation, retrieval, updating and deletion.
-- Document and category ownership validation.
-- Document name validation.
-- Empty update request validation.
-- Document expiry date validation.
-- Automated API tests.
+Required functionality:
 
-### Planned
+* Generate notifications for upcoming or expired documents.
+* Associate notifications with the relevant user.
+* Allow users to retrieve their notifications.
+* Allow users to mark notifications as read.
 
-- Expiry status calculation.
-- Reminder management.
-- Notification management.
-- Renewal history.
-- Dashboard statistics.
-- Pagination.
-- Advanced notification delivery.
+Email or other external notification delivery can be introduced separately.
+
+2.7 Renewal History
+
+The system must maintain a history of document renewals.
+
+Each renewal record should support:
+
+* Previous expiry date.
+* New expiry date.
+* Renewal date.
+* Additional notes.
+
+Users should eventually be able to retrieve the renewal history associated with their documents.
+
+2.8 Dashboard
+
+The application should provide a dashboard containing useful document statistics.
+
+Planned information includes:
+
+* Total number of documents.
+* Active documents.
+* Documents approaching expiry.
+* Expired documents.
+* Recently updated documents.
+* Category-wise document summaries.
+
+3. Non-Functional Requirements
+
+3.1 Security
+
+* Passwords must never be stored as plain text.
+* Sensitive configuration must be loaded from environment variables.
+* Incoming API data must be validated.
+* Protected endpoints must validate authentication tokens.
+* Users must not be able to access another user’s records.
+* Database relationships must enforce appropriate ownership constraints.
+
+3.2 Performance
+
+* Database queries should retrieve only the required records.
+* Database indexes should support frequently used queries.
+* Pagination should be introduced for large document collections.
+* API response times should remain reasonable as the application grows.
+
+3.3 Reliability
+
+* Database transactions should protect write operations.
+* Errors should return appropriate HTTP responses.
+* Database sessions must be properly closed.
+* Important application operations should be logged.
+* Automated tests should verify critical functionality.
+
+3.4 Maintainability
+
+* The application should follow a modular structure.
+* API routes, schemas, database models and configuration should remain separate.
+* Database schema changes should be managed through migrations.
+* Reusable business logic should be separated from route handlers as the application grows.
+* Automated tests should be maintained alongside new features.
+
+3.5 Data Integrity
+
+* Each document must belong to a valid user.
+* Each category must belong to a valid user.
+* Document-category relationships must respect user ownership.
+* Expiry dates must be later than issue dates when both are present.
+* Category names must be unique within the same user’s account.
+
+4. Initial Development Scope
+
+The initial backend development focuses on establishing the application’s core functionality.
+
+The implemented scope includes:
+
+* FastAPI application setup.
+* PostgreSQL database integration.
+* SQLAlchemy data models.
+* User registration and authentication.
+* JWT-based access control.
+* Document CRUD operations.
+* Category CRUD operations.
+* User-specific data access.
+* Request and response validation.
+* Document date validation.
+* Automated API testing.
+
+The following features are outside the current implemented scope and will be developed separately:
+
+* Automated expiry-status calculation.
+* Scheduled reminder processing.
+* Notification generation and delivery.
+* Renewal-history API operations.
+* Dashboard statistics.
+* Frontend interface.
+* Document attachment uploads.
+
+5. Current Development Status
+
+5.1 Implemented
+
+Feature	Current status
+User registration	Implemented
+User login	Implemented
+Password hashing and verification	Implemented
+JWT authentication	Implemented
+Authenticated user profile	Implemented
+Document creation	Implemented
+Document retrieval	Implemented
+Document updating	Implemented
+Document deletion	Implemented
+Category creation	Implemented
+Category retrieval	Implemented
+Category updating	Implemented
+Category deletion	Implemented
+User-specific document access	Implemented
+User-specific category access	Implemented
+Category ownership validation	Implemented
+Document expiry-date validation	Implemented
+Empty document update validation	Implemented
+Empty category update validation	Implemented
+Automated API tests	Implemented
+
+Validation gaps: Empty or whitespace-only document names are rejected during updates, but creation does not yet enforce this rule. Category creation also needs explicit non-empty name validation.
+
+5.2 Database Models Available
+
+The following models exist in the database layer:
+
+* User
+* Category
+* Item
+* Reminder
+* Notification
+* RenewalHistory
+
+The presence of a model does not mean its complete business functionality or API endpoints have been implemented.
+
+5.3 Planned
+
+* Document expiry-status calculation.
+* Automated reminder scheduling and processing.
+* Notification management.
+* Notification delivery.
+* Renewal-history operations.
+* Dashboard statistics.
+* Document filtering and pagination.
+* Frontend development.
+* Document attachment management.
+
+6. Future Scope
+
+After the core backend functionality is stable, the application can be extended with:
+
+1. Automated expiry monitoring.
+2. Configurable reminder schedules.
+3. Email notifications.
+4. Document renewal tracking.
+5. Dashboard and reporting.
+6. Advanced search and filtering.
+7. Secure document attachments.
+8. A responsive frontend interface.
