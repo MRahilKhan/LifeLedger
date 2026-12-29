@@ -1,65 +1,66 @@
-LifeLedger
+# LifeLedger
 
-A Personal Document and Expiry Management System.
+### Personal Document & Expiry Management System
 
-About
+LifeLedger is a backend-focused web application designed to help users organize and manage important personal records in one place.
 
-LifeLedger is a web application that helps users organize personal documents, subscriptions, warranties, insurance policies and other important records.
+It provides secure user authentication, document management, category organization and user-specific data access.
 
-Users can track expiry dates, manage renewals and receive reminders before important records expire.
+## Technology Stack
 
-Technology Stack
+| Technology | Purpose |
+|---|---|
+| Python | Backend programming |
+| FastAPI | REST API development |
+| PostgreSQL | Relational database |
+| SQLAlchemy | Database ORM |
+| Alembic | Database migrations |
+| Pydantic | Data validation |
+| JWT | Authentication |
+| Pytest | Automated testing |
+| Git & GitHub | Version control |
 
-* Python
-* FastAPI
-* PostgreSQL
-* SQLAlchemy
-* Alembic
-* Pydantic
-* HTML, CSS, Bootstrap
-* JavaScript
-* Pytest
+## Implemented Features
 
-Core Features
+### Authentication
+- User registration and login
+- Password hashing
+- JWT-based authentication
+- Protected API endpoints
 
-* User registration and authentication
-* Document management (CRUD)
-* Category management
-* Expiry tracking
-* Reminder management
-* Notifications
-* Renewal history
-* Dashboard statistics
+### Document Management
+- Create, retrieve, update and delete documents
+- Optional document categories
+- Issue date and expiry date validation
+- User-specific document access
 
-Project Structure
+### Category Management
+- Create, retrieve, update and delete categories
+- Duplicate category validation
+- User-specific category access
 
+### Data Validation & Security
+- Pydantic request validation
+- JWT token validation
+- Protected database access
+- User ownership validation
+- Environment-based configuration
+
+## Project Structure
+
+```text
 LifeLedger/
 ├── app/
 │   ├── api/
+│   │   └── routes/
 │   ├── core/
 │   ├── database/
 │   ├── models/
 │   ├── schemas/
-│   ├── services/
-│   ├── templates/
-│   └── static/
+│   └── main.py
 ├── docs/
 ├── tests/
 ├── .env.example
 ├── .gitignore
 ├── requirements.txt
 └── README.md
-
-Development Status
-
-Currently in the initial project setup and documentation phase.
-
-Learning Objectives
-
-* Understand Python backend development.
-* Learn PostgreSQL and relational database design.
-* Build REST APIs using FastAPI.
-* Understand authentication and authorization.
-* Implement real-world CRUD operations.
-* Learn automated testing.
-* Follow secure software development practices.
