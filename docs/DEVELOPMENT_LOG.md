@@ -7,6 +7,7 @@ Project	LifeLedger
 Backend	Python, FastAPI
 Database	PostgreSQL
 ORM	SQLAlchemy
+Database migrations	Alembic
 Validation	Pydantic
 Authentication	JWT Bearer
 Testing	Pytest, HTTPX, pytest-cov
@@ -29,7 +30,7 @@ Status: Completed
 
 2.2 Environment and Database Setup
 
-Status: Core setup completed
+Status: Completed
 
 * Installed the required Python dependencies.
 * Installed and configured PostgreSQL.
@@ -39,9 +40,9 @@ Status: Core setup completed
 * Implemented SQLAlchemy engine and session configuration.
 * Created a separate lifeledger_test database for automated testing.
 
-2.3 Database Development
+2.3 Database Development and Migrations
 
-Status: Models implemented; migration workflow requires further verification
+Status: Initial schema and migration workflow completed
 
 Implemented SQLAlchemy models for:
 
@@ -62,10 +63,22 @@ Additional work completed:
 * Implemented composite foreign keys to maintain user ownership across related records.
 * Configured database sessions for API operations.
 
-Remaining work:
+Alembic integration:
 
-* Verify the Alembic migration configuration and workflow.
-* Continue practising SQL queries, joins, constraints and transactions.
+* Initialized Alembic for database migration management.
+* Configured Alembic to use the application’s SQLAlchemy engine and model metadata.
+* Generated the initial migration for all six database tables.
+* Reviewed the generated migration and its constraints.
+* Tested migration creation and execution using a temporary PostgreSQL database.
+* Baseline-stamped the existing lifeledger database without recreating existing tables or data.
+* Verified the existing database against SQLAlchemy models using alembic check.
+* Confirmed the current migration revision using alembic current.
+
+Migration verification:
+
+* Current revision: d80c14b5eb34
+* Migration status: head
+* Schema differences: None detected.
 
 2.4 Backend Development
 
@@ -166,8 +179,6 @@ Command:
 
 python -m pytest -v
 
-Results:
-
 Metric	Result
 Total tests	39
 Passed	39
@@ -191,13 +202,25 @@ Additional tests verify these missing-configuration scenarios through separate P
 
 The remaining uncovered statements are configuration safeguards, not failures in the existing test suite.
 
+3.3 Alembic Verification
+
+Latest verification:
+
+Check	Result
+Initial migration generated	Passed
+Migration tested on temporary database	Passed
+Existing database baseline	Passed
+alembic current	Revision d80c14b5eb34 (head)
+alembic check	No new upgrade operations detected
+
 4. Dependency and Testing Changes
 
-The following testing dependencies were added to requirements.txt:
+The following dependencies are included in requirements.txt:
 
 * pytest
 * pytest-cov
 * httpx2
+* alembic
 
 The HTTPX-related dependency update resolved the previously observed Starlette/TestClient deprecation warning.
 
@@ -205,15 +228,20 @@ The latest confirmed test run completed with all 39 tests passing and no warning
 
 5. Version Control and Repository
 
-Status: GitHub repository created and synchronised
+Status: GitHub repository synchronised
 
 * Initial Git repository created.
 * Main branch configured.
 * GitHub repository created.
 * Remote origin configured.
 * Initial project commit pushed.
-* Subsequent README, API and technical documentation updates committed and pushed.
+* README, API and technical documentation updates committed and pushed.
 * Gitleaks used to scan the project and Git history for exposed secrets.
+* Alembic configuration and initial database migration committed and pushed.
+
+Latest Alembic commit:
+
+be288e6 — Add Alembic database migrations
 
 Repository:
 
@@ -223,13 +251,14 @@ https://github.com/MRahilKhan/LifeLedger
 
 The next development work should focus on:
 
-1. Reviewing the Alembic migration workflow.
-2. Addressing remaining document and category creation validation gaps.
-3. Implementing document expiry-status calculation.
-4. Developing reminder scheduling and processing.
-5. Implementing notification functionality.
-6. Adding renewal-history operations.
-7. Developing dashboard functionality.
-8. Starting frontend development after the backend functionality is sufficiently stable.
+1. Addressing remaining document and category creation validation gaps.
+2. Implementing document expiry-status calculation.
+3. Developing reminder scheduling and processing.
+4. Implementing notification functionality.
+5. Adding renewal-history operations.
+6. Developing dashboard functionality.
+7. Starting frontend development after the backend functionality is sufficiently stable.
+
+Database migration management is now configured through Alembic.
 
 Deployment has not yet been completed.
