@@ -1,6 +1,12 @@
 from datetime import date, datetime
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import (
+    BaseModel,
+    ConfigDict,
+    Field,
+    computed_field,
+    field_validator
+)
 
 
 class DocumentCreate(BaseModel):
@@ -52,6 +58,22 @@ class DocumentResponse(BaseModel):
     notes: str | None
     created_at: datetime | None
     updated_at: datetime | None
+
+    @computed_field
+    @property
+    def expiry_status(self) -> str:
+        if self.expiry_date is None:
+            return "No Expiry"
+
+        today = date.today()
+
+        if self.expiry_date < today:
+            return "Expired"
+
+        if (self.expiry_date - today).days <= 30:
+            return "Expiring Soon"
+
+        return "Active"
 
 
 class DocumentMutationResponse(BaseModel):

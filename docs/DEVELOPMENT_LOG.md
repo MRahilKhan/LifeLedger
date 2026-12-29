@@ -106,6 +106,21 @@ Document management:
 * Validation of empty update requests.
 * Validation of empty document names during creation and updates.
 * Rejection of empty and whitespace-only document names during creation.
+* Dynamic document expiry-status calculation.
+
+Document expiry status:
+
+Expiry status is calculated dynamically in the document response using the document’s expiry date and the current date.
+
+Supported statuses:
+
+Condition	Expiry Status
+No expiry date	No Expiry
+Expiry date has passed	Expired
+Expires today or within 30 days	Expiring Soon
+Expires after 30 days	Active
+
+The expiry status is calculated using a Pydantic computed field and is not stored as a separate database column.
 
 Category management:
 
@@ -160,6 +175,8 @@ Test coverage includes:
 * Empty document and category names during creation.
 * Empty update requests.
 * Duplicate category handling.
+* Document expiry-status calculation.
+* Expiry-status boundary conditions.
 * Invalid application configuration.
 
 3. Testing History
@@ -172,7 +189,8 @@ Stage	Tests passed	Coverage
 Initial testing milestone	25	Not recorded
 Document validation milestone	30	97%
 Expanded API test suite	39	99%
-Latest validation milestone	41	Not remeasured
+Name validation milestone	41	Not remeasured
+Latest expiry-status milestone	42	Not remeasured
 
 These are historical results, not separate current test counts.
 
@@ -185,12 +203,13 @@ Command:
 python -m pytest -v
 
 Metric	Result
-Total tests	41
-Passed	41
+Total tests	42
+Passed	42
 Failed	0
 Warnings	0
+Execution time	4.84 seconds
 
-Latest confirmed full test execution: 41 tests passed.
+Latest confirmed full test execution: 42 tests passed.
 
 Previously measured main-process code coverage: 99%.
 
@@ -208,7 +227,7 @@ Two configuration error-handling statements remained uncovered in the previous m
 
 Additional tests verify these missing-configuration scenarios through separate Python subprocesses. Their execution is not included in the default main-process coverage measurement.
 
-The 99% coverage figure is the last measured result and has not yet been remeasured after the latest validation tests.
+The 99% coverage figure is the last measured result and has not yet been remeasured after the latest tests.
 
 3.3 Alembic Verification
 
@@ -232,7 +251,7 @@ The following dependencies are included in requirements.txt:
 
 The HTTPX-related dependency update resolved the previously observed Starlette/TestClient deprecation warning.
 
-The latest confirmed test run completed with all 41 tests passing and no warnings.
+The latest confirmed test run completed with all 42 tests passing and no warnings.
 
 5. Version Control and Repository
 
@@ -246,36 +265,38 @@ Status: GitHub repository synchronised through the latest confirmed push.
 * README, API and technical documentation updates committed and pushed.
 * Gitleaks used to scan the project and Git history for exposed secrets.
 * Alembic configuration and initial database migration committed and pushed.
-* Alembic development documentation committed and pushed.
+* Development documentation updates committed and pushed.
+* Document and category name validation changes committed and pushed.
 
-Latest confirmed commit:
+Latest confirmed pushed commit:
 
-145fd24 — Document Alembic migration setup
+3d9c1b1 — Add document and category name validation
 
 Repository:
 
 https://github.com/MRahilKhan/LifeLedger
 
-The latest document and category validation changes are currently uncommitted.
+The document expiry-status implementation and its corresponding tests are currently uncommitted.
 
 6. Current Development Priorities
 
 The next development work should focus on:
 
-1. Implementing document expiry-status calculation.
-2. Developing reminder scheduling and processing.
-3. Implementing notification functionality.
-4. Adding renewal-history operations.
-5. Developing dashboard functionality.
-6. Starting frontend development after the backend functionality is sufficiently stable.
+1. Developing reminder scheduling and processing.
+2. Implementing notification functionality.
+3. Adding renewal-history operations.
+4. Developing dashboard functionality.
+5. Starting frontend development after the backend functionality is sufficiently stable.
 
-Completed validation work:
+Recently completed work:
 
 * Document creation name validation.
 * Category creation name validation.
 * Empty and whitespace-only input rejection.
-* Full test suite verification: 41 passed.
+* Dynamic document expiry-status calculation.
+* Expiry-status boundary testing for 30 and 31 days.
+* Full test suite verification: 42 passed.
 
-Database migration management is now configured through Alembic.
+Database migration management is configured through Alembic.
 
 Deployment has not yet been completed.

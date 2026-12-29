@@ -179,6 +179,92 @@ def test_get_documents(client):
     assert len(response.json()) == 1
     assert response.json()[0]["name"] == "PAN Card"
 
+def test_document_expiry_status(client):
+    from datetime import date, timedelta
+
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Expiry Status User",
+            "email": "expirystatus@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "expirystatus@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    today = date.today()
+
+    documents = [
+        {
+            "name": "Expired Document",
+            "expiry_date": (today - timedelta(days=1)).isoformat(),
+            "expected_status": "Expired"
+        },
+        {
+            "name": "Expiring Today",
+            "expiry_date": today.isoformat(),
+            "expected_status": "Expiring Soon"
+        },
+        {
+            "name": "Expiring Soon Document",
+            "expiry_date": (today + timedelta(days=15)).isoformat(),
+            "expected_status": "Expiring Soon"
+        },
+        {
+            "name": "Expiring In 30 Days",
+            "expiry_date": (today + timedelta(days=30)).isoformat(),
+            "expected_status": "Expiring Soon"
+        },
+        {
+            "name": "Expiring In 31 Days",
+            "expiry_date": (today + timedelta(days=31)).isoformat(),
+            "expected_status": "Active"
+        },
+        {
+            "name": "Active Document",
+            "expiry_date": (today + timedelta(days=60)).isoformat(),
+            "expected_status": "Active"
+        },
+        {
+            "name": "No Expiry Document",
+            "expiry_date": None,
+            "expected_status": "No Expiry"
+        }
+    ]
+
+    for document in documents:
+        create_response = client.post(
+    "/documents",
+    headers=headers,
+    json={
+        "name": document["name"],
+        "expiry_date": document["expiry_date"]
+    }
+)
+
+    assert create_response.status_code == 200
+
+    response = client.get("/items", headers=headers)
+
+    assert response.status_code == 200
+
+    result = {
+        document["name"]: document["expiry_status"]
+        for document in response.json()
+    }
+
+    for document in documents:
+        assert result[document["name"]] == document["expected_status"]
 
 def test_update_document(client):
     client.post(
