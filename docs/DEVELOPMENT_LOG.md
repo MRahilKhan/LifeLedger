@@ -1,241 +1,235 @@
-# LifeLedger – Development Log
+LifeLedger – Development Log
 
-This document tracks development progress, completed tasks, technical learning and important changes made during the LifeLedger project.
+1. Project Information
 
-## Project Information
+Property	Details
+Project	LifeLedger
+Backend	Python, FastAPI
+Database	PostgreSQL
+ORM	SQLAlchemy
+Validation	Pydantic
+Authentication	JWT Bearer
+Testing	Pytest, HTTPX, pytest-cov
+Version control	Git and GitHub
+Current focus	Backend development, testing and documentation
 
-- Project Name: LifeLedger
-- Backend: Python + FastAPI
-- Database: PostgreSQL
-- Frontend: HTML, CSS, Bootstrap, JavaScript
-- Development Status: Backend Development and Testing
+2. Development Milestones
 
-## Development History
-
-### Phase 1: Project Initialization
-
-Status: Completed
-
-Tasks:
-
-- Created the LifeLedger project directory.
-- Created the initial folder structure.
-- Created documentation files.
-- Initialized Git.
-- Configured .gitignore.
-- Verified that .env files are ignored by Git.
-
-### Phase 2: Project Documentation
+2.1 Project Initialization
 
 Status: Completed
 
-Documents:
+* Created the LifeLedger project directory and initial folder structure.
+* Created the initial project documentation.
+* Set up the Python virtual environment.
+* Initialized the Git repository.
+* Configured .gitignore.
+* Verified that local environment files are excluded from Git.
+* Created a safe .env.example containing placeholder configuration values.
 
-- PROJECT_OVERVIEW.md
-- REQUIREMENTS.md
-- ARCHITECTURE.md
-- DATABASE_DESIGN.md
-- API_DOCUMENTATION.md
-- DEVELOPMENT_LOG.md
-- DECISIONS.md
-- SECURITY_GUIDELINES.md
+2.2 Environment and Database Setup
 
-### Phase 3: Environment Setup
+Status: Core setup completed
 
-Status: Completed
+* Installed the required Python dependencies.
+* Installed and configured PostgreSQL.
+* Created the lifeledger database.
+* Created the application database role.
+* Configured database connection settings through environment variables.
+* Implemented SQLAlchemy engine and session configuration.
+* Created a separate lifeledger_test database for automated testing.
 
-Tasks:
+2.3 Database Development
 
-- Configured Python virtual environment.
-- Installed project dependencies.
-- Configured PostgreSQL.
-- Created the LifeLedger database.
-- Configured environment variables.
-- Configured application database connection.
+Status: Models implemented; migration workflow requires further verification
 
-### Phase 4: Database Development
+Implemented SQLAlchemy models for:
 
-Status: In Progress
+* User
+* Category
+* Item
+* Reminder
+* Notification
+* RenewalHistory
 
-Completed tasks:
+Additional work completed:
 
-- Created SQLAlchemy database models.
-- Implemented user, document and category models.
-- Established database relationships.
-- Configured SQLAlchemy sessions.
-- Connected FastAPI with PostgreSQL.
-- Created a separate test database.
+* Established foreign key relationships.
+* Added unique constraints.
+* Added document expiry-date constraints.
+* Added reminder-status validation constraints.
+* Added renewal-date validation constraints.
+* Implemented composite foreign keys to maintain user ownership across related records.
+* Configured database sessions for API operations.
 
-Remaining tasks:
+Remaining work:
 
-- Review database constraints and relationships.
-- Review and implement database migrations where required.
-- Practice advanced SQL queries.
+* Verify the Alembic migration configuration and workflow.
+* Continue practising SQL queries, joins, constraints and transactions.
 
-### Phase 5: Backend Development
+2.4 Backend Development
 
-Status: In Progress
+Status: Core functionality implemented
 
-Completed tasks:
+Implemented the FastAPI application and the following functionality.
 
-- Created FastAPI application.
-- Implemented user registration.
-- Implemented user login.
-- Implemented password hashing.
-- Implemented JWT authentication.
-- Implemented protected API endpoints.
-- Implemented document CRUD operations.
-- Implemented category CRUD operations.
-- Implemented user-specific data access.
-- Added document input validation.
-- Added document issue-date and expiry-date validation.
-- Added category ownership validation.
-- Added empty document update validation.
+Authentication:
 
-Remaining tasks:
+* User registration.
+* Duplicate email checking.
+* Password hashing and verification.
+* JWT access-token generation.
+* Protected API endpoints.
+* Authenticated user profile retrieval.
 
-- Implement expiry status calculation.
-- Implement reminder management.
-- Implement notification management.
-- Implement renewal history.
-- Implement dashboard statistics.
+Document management:
 
-### Phase 6: Frontend Development
+* Document creation.
+* Document retrieval.
+* Document updates.
+* Document deletion.
+* Optional category association.
+* Issue-date and expiry-date validation.
+* Validation of empty update requests.
+* Validation of empty document names during updates.
 
-Status: Pending
+Category management:
 
-Planned tasks:
+* Category creation.
+* Category retrieval.
+* Category updates.
+* Category deletion.
+* Duplicate category checking.
+* User-specific category access.
+* Category ownership validation.
 
-- Create application pages.
-- Build dashboard.
-- Build document management interface.
-- Build category management interface.
-- Integrate frontend with backend APIs.
+User data isolation:
 
-### Phase 7: Testing and Deployment
+* Document queries are restricted to the authenticated user.
+* Category queries are restricted to the authenticated user.
+* Users cannot assign documents to categories owned by other users.
 
-Status: In Progress
+2.5 Frontend Development
 
-Completed tasks:
+Status: Not started
 
-- Configured Pytest.
-- Created automated API tests.
-- Configured a separate test database.
-- Tested authentication endpoints.
-- Tested document CRUD operations.
-- Tested category CRUD operations.
-- Tested user-specific data access.
-- Tested invalid authentication tokens.
-- Tested invalid category references.
-- Tested empty document updates.
-- Tested empty document names.
-- Tested invalid document dates.
-- Configured pytest-cov for code coverage.
+Planned work:
 
-Latest testing results:
+* Build the application interface.
+* Create document management pages.
+* Create category management pages.
+* Develop the dashboard.
+* Integrate frontend components with backend APIs.
 
-- Total tests: 30
-- Passed: 30
-- Failed: 0
-- Warnings: 1 (Starlette/httpx deprecation warning)
+2.6 Automated Testing
 
-Last measured code coverage: 97% (with 28 tests).
-Coverage needs to be measured again after the latest two tests.
+Status: Core API test suite implemented
 
-Remaining tasks:
+Testing infrastructure:
 
-- Review uncovered code.
-- Improve test coverage where appropriate.
-- Investigate dependency deprecation warning.
-- Perform integration testing.
-- Prepare deployment.
+* Configured Pytest.
+* Configured HTTPX for API testing.
+* Created a separate test database.
+* Added database reset functionality for test isolation.
+* Configured pytest-cov for coverage reporting.
 
-## Recent Development Session
+Test coverage includes:
+
+* User registration and login.
+* Authentication and invalid tokens.
+* Document CRUD operations.
+* Category CRUD operations.
+* User-specific data access.
+* Invalid category references.
+* Document date validation.
+* Empty update requests.
+* Invalid application configuration.
+
+3. Testing History
+
+3.1 Earlier Test Results
+
+During development, the test suite progressed through earlier milestones:
+
+Stage	Tests passed	Coverage
+Initial testing milestone	25	Not recorded
+Document validation milestone	30	97%
+Expanded API test suite	39	99%
+
+These are historical results, not separate current test counts.
+
+3.2 Latest Confirmed Test Results
 
 Date: 29 December 2026
 
-Tasks completed:
+Command:
 
-- Added validation for empty document update requests.
-- Added validation for whitespace-only document names.
-- Added invalid category validation during document updates.
-- Added invalid expiry-date validation during document creation.
-- Added invalid expiry-date validation during document updates.
-- Updated REQUIREMENTS.md to reflect implemented functionality.
-- Increased automated test count from 25 to 30.
+python -m pytest -v
 
-Concepts practised:
+Results:
 
-- FastAPI request validation.
-- Pydantic field validators.
-- HTTP status codes (400, 404 and 422).
-- Pytest test cases.
-- API authentication during testing.
-- Code coverage analysis.
+Metric	Result
+Total tests	39
+Passed	39
+Failed	0
+Warnings	0
+Main-process code coverage	99%
 
-## Development Notes
+Coverage report:
 
-Every meaningful development session should record:
+* Authentication API: 100%.
+* Document API: 100%.
+* Document schemas: 100%.
+* Category API: 100%.
 
-- Date
-- Task completed
-- Concepts learned
-- Problems encountered
-- Solutions implemented
-- Test results
-- Next planned task
+Two configuration error-handling statements remain uncovered in the main-process coverage report:
 
-## Latest Testing Update – 29 December 2026
+* Missing SECRET_KEY in app/core/config.py.
+* Missing DATABASE_URL in app/database/connection.py.
 
-- Total automated tests: 30
-- Passed: 30
-- Failed: 0
-- Overall code coverage: 97%
-- Uncovered statements: 9
-- Document API coverage: 100%
-- Document schema coverage: 100%
-- Remaining warning: Starlette/httpx deprecation warning.
+Additional tests verify these missing-configuration scenarios through separate Python subprocesses. Their execution is not included in the default main-process coverage measurement.
 
-All document API and document schema statements are now covered by automated tests.
+The remaining uncovered statements are configuration safeguards, not failures in the existing test suite.
 
-## Latest Testing Update – 29 December 2026
+4. Dependency and Testing Changes
 
-- Total automated tests: 39
-- Passed: 39
-- Failed: 0
-- Main-process code coverage: 99%
-- Uncovered statements in main-process coverage: 2
-- Authentication API coverage: 100%
-- Documents API coverage: 100%
-- Document schema coverage: 100%
-- Category API coverage: 100%
+The following testing dependencies were added to requirements.txt:
 
-Additional configuration tests:
-- Verified missing SECRET_KEY raises ValueError.
-- Verified missing DATABASE_URL raises ValueError.
+* pytest
+* pytest-cov
+* httpx2
 
-Note: These configuration tests execute in separate Python subprocesses.
-Their execution is not included in the default pytest-cov measurement.
-The remaining two statements are startup configuration safeguards.
+The HTTPX-related dependency update resolved the previously observed Starlette/TestClient deprecation warning.
 
-## Dependency and Testing Update – 29 December 2026
+The latest confirmed test run completed with all 39 tests passing and no warnings.
 
-### Dependency Management
+5. Version Control and Repository
 
-- Added pytest to requirements.txt.
-- Added pytest-cov to requirements.txt.
-- Added httpx2 to requirements.txt.
-- Updated testing dependencies to support the current Starlette TestClient.
+Status: GitHub repository created and synchronised
 
-### Latest Test Results
+* Initial Git repository created.
+* Main branch configured.
+* GitHub repository created.
+* Remote origin configured.
+* Initial project commit pushed.
+* Subsequent README, API and technical documentation updates committed and pushed.
+* Gitleaks used to scan the project and Git history for exposed secrets.
 
-- Total tests: 39
-- Passed: 39
-- Failed: 0
-- Warnings: 0
-- Main-process code coverage: 99%.
+Repository:
 
-### Issue Resolved
+https://github.com/MRahilKhan/LifeLedger
 
-- Resolved the Starlette/httpx deprecation warning by installing httpx2.
-- Verified that all 39 tests pass without warnings.
+6. Current Development Priorities
+
+The next development work should focus on:
+
+1. Reviewing the Alembic migration workflow.
+2. Addressing remaining document and category creation validation gaps.
+3. Implementing document expiry-status calculation.
+4. Developing reminder scheduling and processing.
+5. Implementing notification functionality.
+6. Adding renewal-history operations.
+7. Developing dashboard functionality.
+8. Starting frontend development after the backend functionality is sufficiently stable.
+
+Deployment has not yet been completed.
