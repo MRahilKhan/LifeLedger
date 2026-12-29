@@ -2,124 +2,502 @@ LifeLedger – System Architecture
 
 1. Architecture Overview
 
-LifeLedger will follow a layered architecture.
+LifeLedger is a personal document and expiry management application built with Python, FastAPI and PostgreSQL.
 
-Each layer will have a specific responsibility. This makes the application easier to develop, test, maintain and extend.
+The backend is organised into separate modules for HTTP endpoints, request and response schemas, authentication, database access and data models. This structure keeps responsibilities separate and makes individual components easier to maintain and test.
 
-2. Application Layers
+The current backend architecture includes:
 
-2.1 Frontend Layer
+* FastAPI application and REST endpoints
+* Pydantic request and response schemas
+* JWT-based authentication
+* SQLAlchemy database access
+* PostgreSQL data storage
+* Automated API tests using Pytest
 
-Technology: HTML, CSS, Bootstrap and JavaScript.
+Implementation Status
 
-Responsibilities:
+Component	Status
+FastAPI application	Implemented
+User registration and login	Implemented
+JWT authentication	Implemented
+Document CRUD operations	Implemented
+Category CRUD operations	Implemented
+PostgreSQL database models	Implemented
+Reminder, notification and renewal-history models	Implemented
+Reminder scheduling and processing	Planned
+Notification delivery	Planned
+Frontend interface	Planned
+Dashboard functionality	Planned
 
-* Display application pages.
-* Collect user input.
-* Send HTTP requests to backend APIs.
-* Display API responses.
-* Show validation errors and notifications.
+The database models for reminders, notifications and renewal history are present, but their complete application workflows and API endpoints have not yet been implemented.
 
-2.2 API Layer
+⸻
 
-Technology: FastAPI.
+2. Application Components
 
-Responsibilities:
+2.1 API Layer
 
-* Handle incoming HTTP requests.
-* Define API endpoints.
-* Validate request data.
-* Authenticate users.
-* Return appropriate HTTP responses.
+Technology: FastAPI
+Location: app/api/routes/
 
-2.3 Service Layer
+The API layer exposes HTTP endpoints and handles requests from API clients.
 
-Technology: Python.
+Current route modules:
 
-Responsibilities:
-
-* Implement business logic.
-* Calculate document expiry status.
-* Manage reminder rules.
-* Process renewal operations.
-* Calculate dashboard statistics.
-
-2.4 Database Layer
-
-Technology: PostgreSQL and SQLAlchemy.
-
-Responsibilities:
-
-* Store application data.
-* Manage database relationships.
-* Execute database queries.
-* Maintain data consistency.
-* Handle database transactions.
-
-2.5 Background Task Layer
-
-Technology: APScheduler (planned).
+Module	Responsibility
+auth.py	User registration, login and profile retrieval
+categories.py	Category creation, retrieval, updating and deletion
+documents.py	Document creation, retrieval, updating and deletion
 
 Responsibilities:
 
-* Check upcoming expiry dates.
-* Identify reminders that need processing.
-* Generate notifications.
+* Define HTTP endpoints and their methods.
+* Receive and process incoming requests.
+* Apply authentication dependencies to protected endpoints.
+* Execute application and database operations.
+* Return structured responses and appropriate HTTP status codes.
 
-3. High-Level Data Flow
+2.2 Schema and Validation Layer
 
-The application will process requests in the following sequence:
+Technology: Pydantic
+Location: app/schemas/
 
-1. User interacts with the frontend.
-2. Frontend sends an HTTP request.
-3. FastAPI receives the request.
-4. Pydantic validates the incoming data.
-5. API layer calls the appropriate service.
-6. Service layer executes business logic.
-7. SQLAlchemy communicates with PostgreSQL.
-8. PostgreSQL returns the requested data.
-9. Service layer processes the result.
-10. FastAPI returns an HTTP response.
-11. Frontend displays the result to the user.
+The schema layer defines the structure of API input and output data.
 
-4. Main Application Components
+Current schema modules:
 
-Component	Responsibility
-Authentication	User registration and login
-Users	User account management
-Categories	Record categorization
-Items	Document and record management
-Expiry Service	Expiry status calculation
-Reminders	Reminder scheduling
-Notifications	Notification management
-Renewal History	Tracking renewals
-Dashboard	Displaying statistics
+* user.py
+* category.py
+* document.py
 
-5. Security Architecture
+Responsibilities:
 
-* Authentication will use secure token-based authentication.
-* Passwords will be hashed.
-* Database credentials will be stored in environment variables.
-* Protected APIs will require authentication.
-* Database queries will enforce user ownership.
-* Input data will be validated before processing.
+* Validate incoming request data and data types.
+* Define required and optional fields.
+* Validate email formats and document date relationships.
+* Define response structures.
+* Prevent internal fields, such as password hashes, from being included in public user responses.
 
-6. Architecture Principles
+2.3 Authentication and Security
 
-* Keep API routes separate from business logic.
-* Keep database operations organized.
-* Reuse common functions where appropriate.
-* Avoid unnecessary code duplication.
-* Follow separation of concerns.
-* Make components independently testable.
+Technologies: PyJWT and pwdlib
+Location: app/core/
 
-7. Future Improvements
+Main modules:
 
-Possible future improvements include:
+* config.py
+* security.py
 
-* Email notifications.
-* File attachments.
-* Cloud document storage.
-* Advanced search and filtering.
-* Mobile-friendly interface.
-* More advanced background processing.
+Authentication is implemented using JWT Bearer tokens.
+
+The security module handles password hashing, password verification and access-token generation. Authentication dependencies validate tokens and retrieve the corresponding user from the database.
+
+Current authentication configuration:
+
+Property	Configuration
+Authentication method	JWT Bearer
+Signing algorithm	HS256
+Token lifetime	30 minutes
+Secret key	Environment variable
+Password hashing	pwdlib
+
+The secret key is loaded from the local environment configuration and is not stored directly in the application source code.
+
+2.4 Database Access Layer
+
+Technology: SQLAlchemy
+Location: app/database/
+
+Main modules:
+
+* connection.py
+* dependencies.py
+
+This layer manages the application’s connection to PostgreSQL and provides database sessions to API endpoints.
+
+Responsibilities:
+
+* Initialise the SQLAlchemy database engine.
+* Configure database session creation.
+* Provide sessions through the get_db() dependency.
+* Close database sessions after request processing.
+* Provide the get_current_user() dependency for protected endpoints.
+
+The database session is created when a request needs database access and is closed when the dependency finishes.
+
+2.5 Data Model Layer
+
+Technology: SQLAlchemy ORM
+Location: app/models/
+
+The model layer defines the database tables, columns, relationships and constraints.
+
+Model	Database table	Purpose
+User	users	Stores user account information
+Category	categories	Stores user-specific document categories
+Item	items	Stores document information
+Reminder	reminders	Stores reminder scheduling records
+Notification	notifications	Stores user notification records
+RenewalHistory	renewal_history	Stores document renewal records
+
+The current document and category APIs use the User, Category and Item models.
+
+The remaining models establish the database structure for future reminder, notification and renewal-history functionality.
+
+2.6 Database Layer
+
+Technology: PostgreSQL
+
+PostgreSQL provides persistent storage for application data.
+
+The database is responsible for:
+
+* Storing user accounts.
+* Storing categories and documents.
+* Maintaining foreign key relationships.
+* Enforcing unique and check constraints.
+* Maintaining data consistency.
+* Supporting application queries and updates.
+
+Database-level constraints provide an additional layer of protection beyond API validation.
+
+⸻
+
+3. Request and Database Flow
+
+3.1 API Request Flow
+
+A typical API request follows this process:
+
+1. An API client sends an HTTP request to the FastAPI application.
+2. FastAPI identifies the matching endpoint.
+3. Request data is validated against the endpoint’s Pydantic schema.
+4. Authentication dependencies validate the JWT for protected endpoints.
+5. The endpoint executes the required application logic.
+6. SQLAlchemy performs the required database operation.
+7. PostgreSQL processes the query or update.
+8. The endpoint returns the result.
+9. FastAPI serialises the response using the configured response schema.
+10. The client receives the HTTP response.
+
+Authentication and request validation are handled by FastAPI as part of endpoint processing. Their execution order can depend on the endpoint’s dependencies and request parameters.
+
+3.2 Simplified Backend Flow
+
+              API Client
+                  |
+                  v
+           FastAPI Application
+                  |
+                  v
+             API Routes
+                  |
+          +-------+-------+
+          |               |
+          v               v
+    Pydantic Schema   JWT Authentication
+          |               |
+          +-------+-------+
+                  |
+                  v
+             Route Logic
+                  |
+                  v
+            SQLAlchemy ORM
+                  |
+                  v
+          PostgreSQL Database
+                  |
+                  v
+           API Response
+                  |
+                  v
+              API Client
+
+3.3 Database Session Flow
+
+The database engine and session factory are configured in:
+
+app/database/connection.py
+
+The get_db() dependency is defined in:
+
+app/database/dependencies.py
+
+The database session lifecycle is:
+
+1. Create a SQLAlchemy session.
+2. Provide the session to the endpoint.
+3. Execute database queries or modifications.
+4. Commit successful write operations.
+5. Refresh database objects when updated values are needed.
+6. Close the session after request processing.
+
+The session dependency ensures that database sessions are not left open after a request completes.
+
+⸻
+
+4. Authentication Flow
+
+LifeLedger uses JWT Bearer authentication to protect endpoints that access user-specific information.
+
+4.1 User Registration
+
+The registration process works as follows:
+
+1. The client submits the user’s full name, email and password.
+2. Pydantic validates the registration data.
+3. The application checks whether the email address is already registered.
+4. The password is hashed using pwdlib.
+5. The new user record is stored in PostgreSQL.
+6. The API returns the user’s public information.
+
+The password hash is stored in the database but is not included in the registration response.
+
+4.2 User Login
+
+The login process works as follows:
+
+1. The client submits an email address and password.
+2. The application searches for the user by email.
+3. The submitted password is verified against the stored password hash.
+4. If the credentials are valid, the application generates a JWT access token.
+5. The token contains the user’s ID in the sub claim and an expiration time in the exp claim.
+6. The API returns the access token and token type.
+
+Invalid login credentials return an HTTP 401 response.
+
+4.3 Protected API Requests
+
+Protected endpoints require an access token in the HTTP Authorization header.
+
+Example:
+
+Authorization: Bearer YOUR_ACCESS_TOKEN
+
+The authentication dependency performs these checks:
+
+1. Extracts the token using FastAPI’s HTTPBearer security dependency.
+2. Validates the token signature.
+3. Checks the required exp and sub claims.
+4. Checks that the user ID in sub is valid.
+5. Retrieves the corresponding user from PostgreSQL.
+6. Passes the authenticated user to the endpoint.
+
+Requests containing invalid or expired tokens return HTTP 401 Unauthorized.
+
+⸻
+
+5. Database Relationships
+
+The database is designed to keep document and category records associated with their respective users.
+
+5.1 User and Category
+
+* One user can create multiple categories.
+* Each category belongs to one user.
+* Categories are isolated between users.
+* Category names must be unique for each user.
+
+Relationship: One-to-Many
+
+users.id
+   |
+   +---- categories.user_id
+
+5.2 User and Document
+
+* One user can create multiple documents.
+* Each document belongs to one user.
+* Document queries are filtered using the authenticated user’s ID.
+
+Relationship: One-to-Many
+
+users.id
+   |
+   +---- items.user_id
+
+5.3 Category and Document
+
+* One category can contain multiple documents.
+* A document can belong to one category or have no category.
+* The application checks category ownership before assigning a category to a document.
+* The database uses a composite foreign key involving user_id and category_id to enforce the relationship.
+
+Relationship: One-to-Many
+
+categories.user_id + categories.id
+                  |
+                  v
+          items.user_id + items.category_id
+
+When a category is deleted, its associated documents are retained and their category_id values are set to NULL.
+
+5.4 Document and Reminder
+
+* One document can have multiple reminder records.
+* Each reminder belongs to one document.
+* Deleting a document also deletes its associated reminders.
+
+Relationship: One-to-Many
+
+items.id
+   |
+   +---- reminders.item_id
+
+Reminder scheduling and processing are not yet implemented in the API.
+
+5.5 User and Notification
+
+* One user can have multiple notifications.
+* Each notification belongs to one user.
+* A notification can optionally reference a document.
+* The composite foreign key ensures that a referenced document belongs to the same user.
+
+Relationships:
+
+users.id
+   |
+   +---- notifications.user_id
+items.user_id + items.id
+             |
+             v
+notifications.user_id + notifications.item_id
+
+If a referenced document is deleted, the notification is retained and its item_id is set to NULL.
+
+5.6 Document and Renewal History
+
+* One document can have multiple renewal-history records.
+* Each renewal-history record belongs to one document.
+* Deleting a document also deletes its associated renewal-history records.
+
+Relationship: One-to-Many
+
+items.id
+   |
+   +---- renewal_history.item_id
+
+Renewal-history API operations have not yet been implemented.
+
+⸻
+
+6. Project Directory Structure
+
+The current backend project is organised as follows:
+
+LifeLedger/
+│
+├── app/
+│   ├── api/
+│   │   └── routes/
+│   │       ├── auth.py
+│   │       ├── categories.py
+│   │       └── documents.py
+│   │
+│   ├── core/
+│   │   ├── config.py
+│   │   └── security.py
+│   │
+│   ├── database/
+│   │   ├── connection.py
+│   │   └── dependencies.py
+│   │
+│   ├── models/
+│   │   ├── user.py
+│   │   ├── category.py
+│   │   ├── item.py
+│   │   ├── reminder.py
+│   │   ├── notification.py
+│   │   └── renewal_history.py
+│   │
+│   ├── schemas/
+│   │   ├── user.py
+│   │   ├── category.py
+│   │   └── document.py
+│   │
+│   └── main.py
+│
+├── docs/
+│   ├── API_DOCUMENTATION.md
+│   ├── ARCHITECTURE.md
+│   ├── DATABASE_DESIGN.md
+│   ├── DECISIONS.md
+│   ├── DEVELOPMENT_LOG.md
+│   ├── PROJECT_OVERVIEW.md
+│   ├── REQUIREMENTS.md
+│   └── SECURITY_GUIDELINES.md
+│
+├── tests/
+│   ├── conftest.py
+│   └── test_main.py
+│
+├── .env.example
+├── .gitignore
+├── README.md
+└── requirements.txt
+
+Directory Responsibilities
+
+Directory	Responsibility
+app/api/routes/	HTTP endpoint definitions
+app/core/	Application configuration and security
+app/database/	Database connection and session management
+app/models/	SQLAlchemy database models
+app/schemas/	Pydantic request and response schemas
+docs/	Project and technical documentation
+tests/	Automated tests
+
+⸻
+
+7. Architecture and Security Principles
+
+Separation of Responsibilities
+
+API routes, schemas, authentication, database access and data models are maintained in separate modules. This keeps the code organised and makes individual components easier to test and maintain.
+
+User Data Isolation
+
+Documents and categories are associated with a user through their user_id.
+
+Protected endpoints use the authenticated user’s identity when retrieving or modifying records. This prevents one user from accessing another user’s documents or categories through these endpoints.
+
+Database Integrity
+
+PostgreSQL constraints enforce important data relationships and validation rules.
+
+Current examples include:
+
+* Unique email addresses.
+* Unique category names per user.
+* Foreign key constraints between related tables.
+* Valid document expiry-date relationships.
+* Valid reminder statuses.
+* Valid renewal expiry-date relationships.
+
+Secure Authentication
+
+* Passwords are hashed before storage.
+* JWT tokens are signed using a secret key.
+* Protected endpoints require Bearer authentication.
+* Access tokens expire after 30 minutes.
+* Sensitive configuration is loaded from environment variables.
+
+Automated Testing
+
+Pytest is used to verify application behaviour, including authentication, API operations, validation and database access.
+
+⸻
+
+8. Planned Architecture Improvements
+
+The following components are potential extensions to the current backend. They are not part of the implemented application workflows yet.
+
+1. Service Layer: Move complex business logic out of API route functions as application functionality grows.
+2. Background Processing: Introduce scheduled processing for document expiry checks and reminders.
+3. Notification Delivery: Add email or other notification channels.
+4. Frontend: Develop a user interface for managing documents and categories.
+5. Dashboard: Provide document statistics and upcoming expiry summaries.
+6. File Storage: Add secure document attachment support.
+7. Advanced Search: Add filtering, sorting and pagination for document records.
