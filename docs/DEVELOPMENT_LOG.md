@@ -11,8 +11,10 @@ Database migrations	Alembic
 Validation	Pydantic
 Authentication	JWT Bearer
 Testing	Pytest, HTTPX, pytest-cov
+Background scheduling	APScheduler
+Email service	SMTP
 Version control	Git and GitHub
-Current focus	Backend development, validation, testing and documentation
+Current focus	Backend development, automated reminders, testing and documentation
 
 2. Development Milestones
 
@@ -32,7 +34,6 @@ Status: Completed
 
 Status: Completed
 
-* Installed the required Python dependencies.
 * Installed and configured PostgreSQL.
 * Created the lifeledger database.
 * Created the application database role.
@@ -86,7 +87,7 @@ Status: Core functionality implemented
 
 Implemented the FastAPI application and the following functionality.
 
-Authentication:
+Authentication
 
 * User registration.
 * Duplicate email checking.
@@ -95,7 +96,7 @@ Authentication:
 * Protected API endpoints.
 * Authenticated user profile retrieval.
 
-Document management:
+Document management
 
 * Document creation.
 * Document retrieval.
@@ -105,14 +106,12 @@ Document management:
 * Issue-date and expiry-date validation.
 * Validation of empty update requests.
 * Validation of empty document names during creation and updates.
-* Rejection of empty and whitespace-only document names during creation.
+* Rejection of empty and whitespace-only document names.
 * Dynamic document expiry-status calculation.
 
-Document expiry status:
+Document expiry status
 
 Expiry status is calculated dynamically in the document response using the document’s expiry date and the current date.
-
-Supported statuses:
 
 Condition	Expiry Status
 No expiry date	No Expiry
@@ -122,7 +121,7 @@ Expires after 30 days	Active
 
 The expiry status is calculated using a Pydantic computed field and is not stored as a separate database column.
 
-Category management:
+Category management
 
 * Category creation.
 * Category retrieval.
@@ -131,15 +130,131 @@ Category management:
 * Duplicate category checking.
 * User-specific category access.
 * Category ownership validation.
-* Rejection of empty and whitespace-only category names during creation and updates.
+* Rejection of empty and whitespace-only category names.
 
-User data isolation:
+User data isolation
 
 * Document queries are restricted to the authenticated user.
 * Category queries are restricted to the authenticated user.
 * Users cannot assign documents to categories owned by other users.
 
-2.5 Frontend Development
+2.5 Automatic Reminder System
+
+Status: Initial implementation completed
+
+Implemented automatic reminder generation and processing for documents with expiry dates.
+
+Automatic reminder generation
+
+When a user creates a document with an expiry date, the application automatically generates three reminders:
+
+* 30 days before expiry.
+* 7 days before expiry.
+* 1 day before expiry.
+
+Reminder scheduling rules:
+
+* Reminder time: 9:00 AM.
+* Timezone: Asia/Kolkata (IST).
+* Reminders are stored in the reminders database table.
+* Each reminder initially has pending status.
+* Documents without an expiry date do not generate reminders.
+* Past reminder dates are skipped.
+
+Reminder rescheduling
+
+When a document’s expiry date changes:
+
+* Existing pending reminders are marked as cancelled.
+* New reminders are generated using the updated expiry date.
+* Previously sent reminders remain unchanged.
+
+When an expiry date is removed:
+
+* Existing pending reminders are cancelled.
+* No new reminders are generated.
+
+Email reminder functionality
+
+Implemented an SMTP-based email service.
+
+Email configuration is managed through environment variables:
+
+* SMTP_HOST
+* SMTP_PORT
+* SMTP_USERNAME
+* SMTP_PASSWORD
+* SMTP_FROM_EMAIL
+
+Email service responsibilities:
+
+* Create email messages.
+* Establish an SMTP connection.
+* Enable TLS encryption.
+* Authenticate with the configured email server.
+* Send expiry reminder emails to registered user email addresses.
+
+Gmail SMTP is configured as the initial email provider.
+
+Actual Gmail delivery has not yet been independently verified.
+
+In-app notifications
+
+After successful email delivery:
+
+* An in-app notification is created in the notifications table.
+* The notification is associated with the relevant user and document.
+* New notifications are initially marked as unread.
+* The corresponding reminder is marked as sent.
+
+Notification retrieval APIs have not yet been implemented.
+
+Reminder processing
+
+Implemented process_due_reminders() in:
+
+app/services/reminder_service.py
+
+Processing workflow:
+
+1. Retrieve pending reminders whose scheduled time has arrived.
+2. Fetch the associated document and registered user.
+3. Attempt to send the reminder email.
+4. Create an in-app notification after successful email delivery.
+5. Mark the reminder as sent.
+6. Keep the reminder pending when email delivery fails.
+
+Email failures are logged for troubleshooting.
+
+Background scheduler
+
+Integrated APScheduler 3.x into the FastAPI application.
+
+Implementation:
+
+* Scheduler service: app/services/scheduler_service.py
+* Scheduler type: BackgroundScheduler
+* Execution interval: Every 5 minutes.
+* Timezone: Asia/Kolkata.
+* Database sessions are created independently for background jobs.
+* Database sessions are closed after processing.
+* Only one instance of the reminder job is allowed to run at a time.
+* Scheduler starts through FastAPI lifespan.
+* Scheduler shuts down when the application stops.
+
+The scheduler checks for due reminders every five minutes. Reminder delivery is based on the scheduled 9:00 AM IST time.
+
+The scheduler currently runs within the FastAPI application process. A single application worker is required to avoid duplicate scheduler execution.
+
+Known limitations
+
+* Email delivery has not yet been verified using a real Gmail account.
+* Exactly-once email delivery is not guaranteed if email succeeds but the subsequent database transaction fails.
+* Automatic retries currently occur through subsequent scheduler executions when a reminder remains pending.
+* Notification retrieval and management APIs are not yet implemented.
+* The scheduler requires the application to remain running.
+
+2.6 Frontend Development
 
 Status: Not started
 
@@ -150,10 +265,11 @@ Planned work:
 * Create category management pages.
 * Develop the dashboard.
 * Integrate frontend components with backend APIs.
+* Develop an in-app notification interface.
 
-2.6 Automated Testing
+2.7 Automated Testing
 
-Status: Core API test suite implemented
+Status: Core API and reminder test suite implemented
 
 Testing infrastructure:
 
@@ -172,25 +288,32 @@ Test coverage includes:
 * User-specific data access.
 * Invalid category references.
 * Document date validation.
-* Empty document and category names during creation.
+* Empty document and category names.
 * Empty update requests.
 * Duplicate category handling.
 * Document expiry-status calculation.
 * Expiry-status boundary conditions.
 * Invalid application configuration.
+* Automatic reminder generation.
+* Reminder rescheduling.
+* Cancellation of pending reminders.
+* Preservation of sent reminders.
+* Documents without expiry dates.
+* Successful reminder email processing.
+* In-app notification creation.
+* Email failure handling.
 
 3. Testing History
 
 3.1 Earlier Test Results
 
-During development, the test suite progressed through earlier milestones:
-
-Stage	Tests passed	Coverage
+Stage	Tests Passed	Coverage
 Initial testing milestone	25	Not recorded
 Document validation milestone	30	97%
 Expanded API test suite	39	99%
 Name validation milestone	41	Not remeasured
-Latest expiry-status milestone	42	Not remeasured
+Document expiry-status milestone	42	Not remeasured
+Automatic reminder milestone	49	Not remeasured
 
 These are historical results, not separate current test counts.
 
@@ -203,35 +326,32 @@ Command:
 python -m pytest -v
 
 Metric	Result
-Total tests	42
-Passed	42
+Total tests	49
+Passed	49
 Failed	0
-Warnings	0
-Execution time	4.84 seconds
+Execution time	5.85 seconds
 
-Latest confirmed full test execution: 42 tests passed.
+Latest confirmed full test execution: 49 tests passed.
 
 Previously measured main-process code coverage: 99%.
 
-Previous coverage report:
+The 99% coverage figure is the last measured result and has not yet been remeasured after the reminder tests.
 
-* Authentication API: 100%.
-* Document API: 100%.
-* Document schemas: 100%.
-* Category API: 100%.
+3.3 Reminder Test Results
 
-Two configuration error-handling statements remained uncovered in the previous main-process coverage report:
+Test Scenario	Result
+Automatic reminder generation	Passed
+Reminder rescheduling	Passed
+Cancellation after removing expiry date	Passed
+Preservation of sent reminders	Passed
+No reminders without expiry date	Passed
+Successful email processing	Passed
+In-app notification creation	Passed
+Email failure handling	Passed
 
-* Missing SECRET_KEY in app/core/config.py.
-* Missing DATABASE_URL in app/database/connection.py.
+Email sending was mocked during automated tests. Real SMTP delivery has not yet been verified.
 
-Additional tests verify these missing-configuration scenarios through separate Python subprocesses. Their execution is not included in the default main-process coverage measurement.
-
-The 99% coverage figure is the last measured result and has not yet been remeasured after the latest tests.
-
-3.3 Alembic Verification
-
-Latest verification:
+3.4 Alembic Verification
 
 Check	Result
 Initial migration generated	Passed
@@ -242,20 +362,33 @@ alembic check	No new upgrade operations detected
 
 4. Dependency and Testing Changes
 
-The following dependencies are included in requirements.txt:
+Dependencies included in requirements.txt:
 
+* fastapi
+* uvicorn
+* sqlalchemy
+* psycopg
+* pydantic
+* pydantic-settings
+* alembic
+* python-dotenv
+* pwdlib
+* email-validator
+* PyJWT
 * pytest
 * pytest-cov
 * httpx2
-* alembic
+* APScheduler
+
+APScheduler version installed: 3.11.4.
 
 The HTTPX-related dependency update resolved the previously observed Starlette/TestClient deprecation warning.
 
-The latest confirmed test run completed with all 42 tests passing and no warnings.
-
 5. Version Control and Repository
 
-Status: GitHub repository synchronised through the latest confirmed push.
+Status: Reminder feature changes are currently local and uncommitted.
+
+Completed:
 
 * Initial Git repository created.
 * Main branch configured.
@@ -267,26 +400,31 @@ Status: GitHub repository synchronised through the latest confirmed push.
 * Alembic configuration and initial database migration committed and pushed.
 * Development documentation updates committed and pushed.
 * Document and category name validation changes committed and pushed.
+* Dynamic document expiry-status implementation committed and pushed.
 
 Latest confirmed pushed commit:
 
-3d9c1b1 — Add document and category name validation
+e1a0238 — Add dynamic document expiry status
 
 Repository:
 
 https://github.com/MRahilKhan/LifeLedger
 
-The document expiry-status implementation and its corresponding tests are currently uncommitted.
+Current local, uncommitted changes include:
+
+* SMTP configuration.
+* Email service.
+* Automatic reminder generation and rescheduling integration.
+* Reminder processing.
+* APScheduler integration.
+* FastAPI lifespan integration.
+* Reminder processing tests.
+* Dependency updates.
+* Documentation updates in progress.
+
+Local .env contains private configuration and must never be committed or pushed.
 
 6. Current Development Priorities
-
-The next development work should focus on:
-
-1. Developing reminder scheduling and processing.
-2. Implementing notification functionality.
-3. Adding renewal-history operations.
-4. Developing dashboard functionality.
-5. Starting frontend development after the backend functionality is sufficiently stable.
 
 Recently completed work:
 
@@ -295,7 +433,22 @@ Recently completed work:
 * Empty and whitespace-only input rejection.
 * Dynamic document expiry-status calculation.
 * Expiry-status boundary testing for 30 and 31 days.
-* Full test suite verification: 42 passed.
+* Automatic reminder generation.
+* Reminder rescheduling and cancellation.
+* SMTP email service implementation.
+* In-app notification creation during reminder processing.
+* APScheduler integration.
+* FastAPI scheduler lifecycle integration.
+* Full test suite verification: 49 passed.
+
+Next development priorities:
+
+1. Verify actual Gmail SMTP email delivery.
+2. Implement notification retrieval and management APIs.
+3. Add renewal-history operations.
+4. Develop dashboard functionality.
+5. Start frontend development after backend functionality is sufficiently stable.
+6. Review and commit the automatic reminder implementation.
 
 Database migration management is configured through Alembic.
 

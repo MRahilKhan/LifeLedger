@@ -4,16 +4,22 @@ LifeLedger – System Architecture
 
 LifeLedger is a personal document and expiry management application built with Python, FastAPI and PostgreSQL.
 
-The backend is organised into separate modules for HTTP endpoints, request and response schemas, authentication, database access and data models. This structure keeps responsibilities separate and makes individual components easier to maintain and test.
+The backend is organised into separate modules for HTTP endpoints, request and response schemas, authentication, database access, data models, background processing and email services.
+
+This structure keeps responsibilities separate and makes individual components easier to maintain and test.
 
 The current backend architecture includes:
 
-* FastAPI application and REST endpoints
-* Pydantic request and response schemas
-* JWT-based authentication
-* SQLAlchemy database access
-* PostgreSQL data storage
-* Automated API tests using Pytest
+* FastAPI application and REST endpoints.
+* Pydantic request and response schemas.
+* JWT-based authentication.
+* SQLAlchemy database access.
+* PostgreSQL data storage.
+* Automatic document reminder generation.
+* SMTP-based email delivery.
+* In-app notification creation.
+* APScheduler background processing.
+* Automated API tests using Pytest.
 
 Implementation Status
 
@@ -24,13 +30,18 @@ JWT authentication	Implemented
 Document CRUD operations	Implemented
 Category CRUD operations	Implemented
 PostgreSQL database models	Implemented
-Reminder, notification and renewal-history models	Implemented
-Reminder scheduling and processing	Planned
-Notification delivery	Planned
+Automatic reminder generation	Implemented
+Reminder rescheduling and cancellation	Implemented
+Reminder processing	Implemented
+SMTP email service	Implemented
+In-app notification creation	Implemented
+APScheduler integration	Implemented
+Notification retrieval APIs	Planned
+Renewal-history operations	Planned
 Frontend interface	Planned
 Dashboard functionality	Planned
 
-The database models for reminders, notifications and renewal history are present, but their complete application workflows and API endpoints have not yet been implemented.
+The reminder, notification and renewal-history database models are implemented. Automatic reminder generation, processing and notification creation are also implemented. Notification retrieval and renewal-history API workflows remain planned.
 
 ⸻
 
@@ -56,6 +67,7 @@ Responsibilities:
 * Receive and process incoming requests.
 * Apply authentication dependencies to protected endpoints.
 * Execute application and database operations.
+* Generate and reschedule document reminders through the reminder service.
 * Return structured responses and appropriate HTTP status codes.
 
 2.2 Schema and Validation Layer
@@ -104,6 +116,8 @@ Password hashing	pwdlib
 
 The secret key is loaded from the local environment configuration and is not stored directly in the application source code.
 
+The configuration module also loads SMTP settings used by the email service.
+
 2.4 Database Access Layer
 
 Technology: SQLAlchemy
@@ -114,7 +128,7 @@ Main modules:
 * connection.py
 * dependencies.py
 
-This layer manages the application’s connection to PostgreSQL and provides database sessions to API endpoints.
+This layer manages the application’s connection to PostgreSQL and provides database sessions to API endpoints and background jobs.
 
 Responsibilities:
 
@@ -124,7 +138,9 @@ Responsibilities:
 * Close database sessions after request processing.
 * Provide the get_current_user() dependency for protected endpoints.
 
-The database session is created when a request needs database access and is closed when the dependency finishes.
+API requests use the get_db() dependency.
+
+Background reminder jobs create their own independent sessions using SessionLocal. These sessions are closed after job execution.
 
 2.5 Data Model Layer
 
@@ -141,9 +157,11 @@ Reminder	reminders	Stores reminder scheduling records
 Notification	notifications	Stores user notification records
 RenewalHistory	renewal_history	Stores document renewal records
 
-The current document and category APIs use the User, Category and Item models.
+The application currently uses User, Category and Item models in its API operations.
 
-The remaining models establish the database structure for future reminder, notification and renewal-history functionality.
+Reminder and Notification models are used by the automatic reminder processing workflow.
+
+RenewalHistory is currently available at the database-model level.
 
 2.6 Database Layer
 
@@ -159,6 +177,8 @@ The database is responsible for:
 * Enforcing unique and check constraints.
 * Maintaining data consistency.
 * Supporting application queries and updates.
+* Storing reminder scheduling records.
+* Storing in-app notification records.
 
 Database-level constraints provide an additional layer of protection beyond API validation.
 
@@ -185,35 +205,35 @@ Authentication and request validation are handled by FastAPI as part of endpoint
 
 3.2 Simplified Backend Flow
 
-              API Client
-                  |
-                  v
-           FastAPI Application
-                  |
-                  v
-             API Routes
-                  |
-          +-------+-------+
-          |               |
-          v               v
-    Pydantic Schema   JWT Authentication
-          |               |
-          +-------+-------+
-                  |
-                  v
-             Route Logic
-                  |
-                  v
-            SQLAlchemy ORM
-                  |
-                  v
-          PostgreSQL Database
-                  |
-                  v
-           API Response
-                  |
-                  v
-              API Client
+API Client
+    |
+    v
+FastAPI Application
+    |
+    v
+API Routes
+    |
+    +-------------------+
+    |                   |
+    v                   v
+Pydantic Schema    JWT Authentication
+    |                   |
+    +---------+---------+
+              |
+              v
+          Route Logic
+              |
+              v
+         SQLAlchemy ORM
+              |
+              v
+      PostgreSQL Database
+              |
+              v
+          API Response
+              |
+              v
+           API Client
 
 3.3 Database Session Flow
 
@@ -225,7 +245,7 @@ The get_db() dependency is defined in:
 
 app/database/dependencies.py
 
-The database session lifecycle is:
+The API database session lifecycle is:
 
 1. Create a SQLAlchemy session.
 2. Provide the session to the endpoint.
@@ -234,7 +254,7 @@ The database session lifecycle is:
 5. Refresh database objects when updated values are needed.
 6. Close the session after request processing.
 
-The session dependency ensures that database sessions are not left open after a request completes.
+Background jobs use a separate session created through SessionLocal.
 
 ⸻
 
@@ -328,9 +348,9 @@ users.id
 Relationship: One-to-Many
 
 categories.user_id + categories.id
-                  |
-                  v
-          items.user_id + items.category_id
+                |
+                v
+        items.user_id + items.category_id
 
 When a category is deleted, its associated documents are retained and their category_id values are set to NULL.
 
@@ -338,7 +358,9 @@ When a category is deleted, its associated documents are retained and their cate
 
 * One document can have multiple reminder records.
 * Each reminder belongs to one document.
+* Reminder records store their scheduled date and processing status.
 * Deleting a document also deletes its associated reminders.
+* Pending reminders can be cancelled when the document expiry date changes.
 
 Relationship: One-to-Many
 
@@ -346,7 +368,11 @@ items.id
    |
    +---- reminders.item_id
 
-Reminder scheduling and processing are not yet implemented in the API.
+Reminder statuses:
+
+* pending
+* sent
+* cancelled
 
 5.5 User and Notification
 
@@ -361,8 +387,8 @@ users.id
    |
    +---- notifications.user_id
 items.user_id + items.id
-             |
-             v
+            |
+            v
 notifications.user_id + notifications.item_id
 
 If a referenced document is deleted, the notification is retained and its item_id is set to NULL.
@@ -383,60 +409,248 @@ Renewal-history API operations have not yet been implemented.
 
 ⸻
 
-6. Project Directory Structure
+6. Automatic Reminder Architecture
+
+The automatic reminder system handles reminder generation, scheduling, email delivery and in-app notification creation.
+
+6.1 Reminder Generation Flow
+
+When a user creates a document with an expiry date, the application automatically generates three reminder records.
+
+Reminder schedule:
+
+Reminder	Scheduled Time
+30 days before expiry	9:00 AM IST
+7 days before expiry	9:00 AM IST
+1 day before expiry	9:00 AM IST
+
+The reminder generation logic is implemented in:
+
+app/services/reminder_service.py
+
+Function:
+
+generate_document_reminders()
+
+The function:
+
+1. Checks whether the document has an expiry date.
+2. Calculates the three reminder dates.
+3. Skips past reminder dates.
+4. Creates reminder records with pending status.
+5. Adds the records to the current database transaction.
+
+Documents without expiry dates do not generate reminders.
+
+6.2 Reminder Rescheduling Flow
+
+When a document’s expiry date changes:
+
+1. Retrieve existing pending reminders.
+2. Mark those reminders as cancelled.
+3. Generate new reminders using the updated expiry date.
+4. Save the document and reminder changes through the database transaction.
+
+Previously sent reminders are preserved.
+
+When the expiry date is removed, pending reminders are cancelled without generating new reminders.
+
+Function:
+
+reschedule_document_reminders()
+
+6.3 Reminder Processing Flow
+
+The processing logic is implemented in:
+
+app/services/reminder_service.py
+
+Function:
+
+process_due_reminders()
+
+Processing sequence:
+
+APScheduler
+     |
+     v
+Reminder Processing
+     |
+     v
+Fetch Due Pending Reminders
+     |
+     v
+Fetch Document and User Details
+     |
+     v
+Send Reminder Email
+     |
+     +-----------------------+
+     |                       |
+     v                       v
+Email Successful        Email Failed
+     |                       |
+     v                       v
+Create Notification    Keep Reminder Pending
+     |
+     v
+Mark Reminder as Sent
+     |
+     v
+Commit Database Changes
+
+Only reminders whose scheduled time has arrived are processed.
+
+6.4 Email Service
+
+Technology: Python SMTP and EmailMessage
+
+Location:
+
+app/services/email_service.py
+
+Function:
+
+send_reminder_email()
+
+Responsibilities:
+
+* Create an email message.
+* Configure sender and recipient details.
+* Establish an SMTP connection.
+* Enable TLS encryption.
+* Authenticate with the configured email server.
+* Send the reminder email.
+
+Email configuration is loaded through environment variables.
+
+Configuration settings:
+
+* SMTP_HOST
+* SMTP_PORT
+* SMTP_USERNAME
+* SMTP_PASSWORD
+* SMTP_FROM_EMAIL
+
+Gmail SMTP is configured as the initial email provider.
+
+The email is sent to the registered user’s email address stored in the users table.
+
+6.5 In-App Notification Creation
+
+After successful email delivery, the reminder processing service creates a notification record.
+
+The notification contains:
+
+* User ID.
+* Associated document ID.
+* Notification message.
+* Read/unread status.
+* Creation timestamp.
+
+New notifications are initially marked as unread.
+
+The notification is stored in the notifications table.
+
+Notification retrieval and management APIs are not yet implemented.
+
+6.6 Background Scheduler
+
+Technology: APScheduler 3.x
+
+Location:
+
+app/services/scheduler_service.py
+
+The application uses APScheduler’s BackgroundScheduler to execute reminder processing automatically.
+
+Scheduler configuration:
+
+Property	Configuration
+Scheduler	BackgroundScheduler
+Timezone	Asia/Kolkata
+Execution interval	Every 5 minutes
+Job	run_reminder_job
+Maximum concurrent instances	1
+
+The scheduler performs the following operations:
+
+1. Starts with the FastAPI application.
+2. Executes the reminder processing job every five minutes.
+3. Creates an independent SQLAlchemy database session.
+4. Calls process_due_reminders().
+5. Rolls back the session if an unexpected processing error occurs.
+6. Closes the database session after execution.
+7. Stops when the FastAPI application shuts down.
+
+The scheduler lifecycle is managed through FastAPI lifespan in:
+
+app/main.py
+
+The application currently uses a single Uvicorn worker to avoid multiple scheduler instances processing the same reminders.
+
+6.7 Reminder System Limitations
+
+Current implementation limitations:
+
+* The application must remain running for background reminder processing.
+* Actual Gmail SMTP delivery has not yet been independently verified.
+* Exactly-once email delivery is not guaranteed if email succeeds but the subsequent database transaction fails.
+* Email retries currently occur through subsequent scheduler executions when reminders remain pending.
+* Notification retrieval APIs are not yet available.
+
+⸻
+
+7. Project Directory Structure
 
 The current backend project is organised as follows:
 
 LifeLedger/
-│
-├── app/
-│   ├── api/
-│   │   └── routes/
-│   │       ├── auth.py
-│   │       ├── categories.py
-│   │       └── documents.py
-│   │
-│   ├── core/
-│   │   ├── config.py
-│   │   └── security.py
-│   │
-│   ├── database/
-│   │   ├── connection.py
-│   │   └── dependencies.py
-│   │
-│   ├── models/
-│   │   ├── user.py
-│   │   ├── category.py
-│   │   ├── item.py
-│   │   ├── reminder.py
-│   │   ├── notification.py
-│   │   └── renewal_history.py
-│   │
-│   ├── schemas/
-│   │   ├── user.py
-│   │   ├── category.py
-│   │   └── document.py
-│   │
-│   └── main.py
-│
-├── docs/
-│   ├── API_DOCUMENTATION.md
-│   ├── ARCHITECTURE.md
-│   ├── DATABASE_DESIGN.md
-│   ├── DECISIONS.md
-│   ├── DEVELOPMENT_LOG.md
-│   ├── PROJECT_OVERVIEW.md
-│   ├── REQUIREMENTS.md
-│   └── SECURITY_GUIDELINES.md
-│
-├── tests/
-│   ├── conftest.py
-│   └── test_main.py
-│
-├── .env.example
-├── .gitignore
-├── README.md
-└── requirements.txt
+|
++-- app/
+|   |
+|   +-- api/
+|   |   +-- routes/
+|   |       +-- auth.py
+|   |       +-- categories.py
+|   |       +-- documents.py
+|   |
+|   +-- core/
+|   |   +-- config.py
+|   |   +-- security.py
+|   |
+|   +-- database/
+|   |   +-- connection.py
+|   |   +-- dependencies.py
+|   |
+|   +-- models/
+|   |   +-- user.py
+|   |   +-- category.py
+|   |   +-- item.py
+|   |   +-- reminder.py
+|   |   +-- notification.py
+|   |   +-- renewal_history.py
+|   |
+|   +-- schemas/
+|   |   +-- user.py
+|   |   +-- category.py
+|   |   +-- document.py
+|   |
+|   +-- services/
+|   |   +-- __init__.py
+|   |   +-- email_service.py
+|   |   +-- reminder_service.py
+|   |   +-- scheduler_service.py
+|   |
+|   +-- main.py
+|
++-- alembic/
++-- docs/
++-- tests/
++-- .env.example
++-- .gitignore
++-- README.md
++-- requirements.txt
 
 Directory Responsibilities
 
@@ -446,22 +660,28 @@ app/core/	Application configuration and security
 app/database/	Database connection and session management
 app/models/	SQLAlchemy database models
 app/schemas/	Pydantic request and response schemas
+app/services/	Business logic, email delivery and background processing
+alembic/	Database migration management
 docs/	Project and technical documentation
 tests/	Automated tests
 
 ⸻
 
-7. Architecture and Security Principles
+8. Architecture and Security Principles
 
 Separation of Responsibilities
 
-API routes, schemas, authentication, database access and data models are maintained in separate modules. This keeps the code organised and makes individual components easier to test and maintain.
+API routes, schemas, authentication, database access, data models and service logic are maintained in separate modules.
+
+This keeps the code organised and makes individual components easier to test and maintain.
 
 User Data Isolation
 
 Documents and categories are associated with a user through their user_id.
 
-Protected endpoints use the authenticated user’s identity when retrieving or modifying records. This prevents one user from accessing another user’s documents or categories through these endpoints.
+Protected endpoints use the authenticated user’s identity when retrieving or modifying records.
+
+Reminder processing also retrieves the registered user’s email through the associated document ownership relationship.
 
 Database Integrity
 
@@ -484,20 +704,37 @@ Secure Authentication
 * Access tokens expire after 30 minutes.
 * Sensitive configuration is loaded from environment variables.
 
+Secure Email Configuration
+
+* SMTP credentials are stored in local environment variables.
+* Actual email credentials are excluded from .env.example.
+* SMTP connections use TLS encryption.
+* Credentials are not hardcoded in the email service.
+
 Automated Testing
 
-Pytest is used to verify application behaviour, including authentication, API operations, validation and database access.
+Pytest is used to verify application behaviour, including:
+
+* Authentication.
+* API operations.
+* Validation.
+* Database access.
+* Reminder generation.
+* Reminder processing.
+* Email failure handling.
+* Notification creation.
 
 ⸻
 
-8. Planned Architecture Improvements
+9. Planned Architecture Improvements
 
-The following components are potential extensions to the current backend. They are not part of the implemented application workflows yet.
+The following components are potential extensions to the current backend.
 
-1. Service Layer: Move complex business logic out of API route functions as application functionality grows.
-2. Background Processing: Introduce scheduled processing for document expiry checks and reminders.
-3. Notification Delivery: Add email or other notification channels.
-4. Frontend: Develop a user interface for managing documents and categories.
-5. Dashboard: Provide document statistics and upcoming expiry summaries.
-6. File Storage: Add secure document attachment support.
-7. Advanced Search: Add filtering, sorting and pagination for document records.
+1. Notification APIs: Add endpoints for retrieving notifications, marking them as read and managing notification records.
+2. Renewal History: Implement document renewal operations and renewal-history tracking.
+3. Frontend: Develop a user interface for managing documents and categories.
+4. Dashboard: Provide document statistics and upcoming expiry summaries.
+5. File Storage: Add secure document attachment support.
+6. Advanced Search: Add filtering, sorting and pagination for document records.
+7. Reliable Email Processing: Improve retry handling and duplicate-email prevention.
+8. Production Scheduler: Consider a separate scheduler process when deploying with multiple application workers.

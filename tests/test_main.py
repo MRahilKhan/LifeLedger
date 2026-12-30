@@ -1,3 +1,12 @@
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
+
+from app.models.notification import Notification
+from app.services.reminder_service import process_due_reminders
+
+from conftest import TestingSessionLocal
+from app.models.reminder import Reminder
+
 def test_home_endpoint(client):
     response = client.get("/")
 
@@ -1561,3 +1570,489 @@ def test_missing_database_url_raises_error(tmp_path):
 
     assert result.returncode != 0
     assert "DATABASE_URL is missing from .env file" in result.stderr
+
+def test_create_document_generates_automatic_reminders(client):
+    # Register user
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Reminder Test User",
+            "email": "reminder@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    # Login user
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "reminder@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Set document expiry date 60 days from today
+    expiry_date = date.today() + timedelta(days=60)
+
+    # Create document
+    response = client.post(
+        "/documents",
+        headers=headers,
+        json={
+            "name": "Passport",
+            "expiry_date": expiry_date.isoformat()
+        }
+    )
+
+    assert response.status_code == 200
+
+    document_id = response.json()["document"]["id"]
+
+    # Retrieve generated reminders from the test database
+    with TestingSessionLocal() as db:
+        reminders = db.query(Reminder).filter(
+            Reminder.item_id == document_id
+        ).order_by(Reminder.reminder_date).all()
+
+        assert len(reminders) == 3
+
+        expected_dates = [
+            expiry_date - timedelta(days=30),
+            expiry_date - timedelta(days=7),
+            expiry_date - timedelta(days=1)
+        ]
+
+        for reminder, expected_date in zip(reminders, expected_dates):
+            assert reminder.status == "pending"
+            assert reminder.reminder_date.date() == expected_date
+            assert reminder.reminder_date.hour == 9
+            assert reminder.reminder_date.minute == 0
+            assert reminder.reminder_date.utcoffset() == timedelta(
+                hours=5,
+                minutes=30
+            )
+
+def test_update_document_reschedules_pending_reminders(client):
+    # Register user
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Reminder Update User",
+            "email": "reminderupdate@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    # Login user
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "reminderupdate@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    # Create document with initial expiry date
+    old_expiry_date = date.today() + timedelta(days=60)
+
+    create_response = client.post(
+        "/documents",
+        headers=headers,
+        json={
+            "name": "Passport",
+            "expiry_date": old_expiry_date.isoformat()
+        }
+    )
+
+    document_id = create_response.json()["document"]["id"]
+
+    # Update document expiry date
+    new_expiry_date = date.today() + timedelta(days=90)
+
+    update_response = client.patch(
+        f"/documents/{document_id}",
+        headers=headers,
+        json={
+            "expiry_date": new_expiry_date.isoformat()
+        }
+    )
+
+    assert update_response.status_code == 200
+
+    # Verify reminders
+    with TestingSessionLocal() as db:
+        reminders = db.query(Reminder).filter(
+            Reminder.item_id == document_id
+        ).all()
+
+        old_reminders = [
+            reminder for reminder in reminders
+            if reminder.reminder_date.date() in [
+                old_expiry_date - timedelta(days=30),
+                old_expiry_date - timedelta(days=7),
+                old_expiry_date - timedelta(days=1)
+            ]
+        ]
+
+        new_reminders = [
+            reminder for reminder in reminders
+            if reminder.reminder_date.date() in [
+                new_expiry_date - timedelta(days=30),
+                new_expiry_date - timedelta(days=7),
+                new_expiry_date - timedelta(days=1)
+            ]
+        ]
+
+        assert len(old_reminders) == 3
+        assert all(
+            reminder.status == "cancelled"
+            for reminder in old_reminders
+        )
+
+        assert len(new_reminders) == 3
+        assert all(
+            reminder.status == "pending"
+            for reminder in new_reminders
+        )
+
+def test_remove_document_expiry_cancels_pending_reminders(client):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Remove Expiry User",
+            "email": "removeexpiry@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "removeexpiry@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    expiry_date = date.today() + timedelta(days=60)
+
+    create_response = client.post(
+        "/documents",
+        headers=headers,
+        json={
+            "name": "Passport",
+            "expiry_date": expiry_date.isoformat()
+        }
+    )
+
+    document_id = create_response.json()["document"]["id"]
+
+    response = client.patch(
+        f"/documents/{document_id}",
+        headers=headers,
+        json={"expiry_date": None}
+    )
+
+    assert response.status_code == 200
+    assert response.json()["document"]["expiry_date"] is None
+
+    with TestingSessionLocal() as db:
+        reminders = db.query(Reminder).filter(
+            Reminder.item_id == document_id
+        ).all()
+
+        assert len(reminders) == 3
+        assert all(
+            reminder.status == "cancelled"
+            for reminder in reminders
+        )
+
+def test_reschedule_preserves_sent_reminders(client):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Sent Reminder User",
+            "email": "sentreminder@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "sentreminder@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    old_expiry_date = date.today() + timedelta(days=60)
+
+    create_response = client.post(
+        "/documents",
+        headers=headers,
+        json={
+            "name": "Passport",
+            "expiry_date": old_expiry_date.isoformat()
+        }
+    )
+
+    document_id = create_response.json()["document"]["id"]
+
+    # Mark the first reminder as sent
+    with TestingSessionLocal() as db:
+        first_reminder = db.query(Reminder).filter(
+            Reminder.item_id == document_id
+        ).order_by(Reminder.reminder_date).first()
+
+        first_reminder.status = "sent"
+        sent_reminder_id = first_reminder.id
+
+        db.commit()
+
+    # Update document expiry date
+    new_expiry_date = date.today() + timedelta(days=90)
+
+    response = client.patch(
+        f"/documents/{document_id}",
+        headers=headers,
+        json={
+            "expiry_date": new_expiry_date.isoformat()
+        }
+    )
+
+    assert response.status_code == 200
+
+    with TestingSessionLocal() as db:
+        reminders = db.query(Reminder).filter(
+            Reminder.item_id == document_id
+        ).all()
+
+        sent_reminder = db.query(Reminder).filter(
+            Reminder.id == sent_reminder_id
+        ).first()
+
+        assert sent_reminder.status == "sent"
+
+        old_pending = [
+            reminder for reminder in reminders
+            if reminder.reminder_date.date() in [
+                old_expiry_date - timedelta(days=7),
+                old_expiry_date - timedelta(days=1)
+            ]
+        ]
+
+        new_pending = [
+            reminder for reminder in reminders
+            if reminder.reminder_date.date() in [
+                new_expiry_date - timedelta(days=30),
+                new_expiry_date - timedelta(days=7),
+                new_expiry_date - timedelta(days=1)
+            ]
+        ]
+
+        assert len(old_pending) == 2
+        assert all(
+            reminder.status == "cancelled"
+            for reminder in old_pending
+        )
+
+        assert len(new_pending) == 3
+        assert all(
+            reminder.status == "pending"
+            for reminder in new_pending
+        )
+
+def test_document_without_expiry_date_generates_no_reminders(client):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "No Expiry User",
+            "email": "noexpiry@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "noexpiry@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.post(
+        "/documents",
+        headers=headers,
+        json={"name": "Aadhaar Card"}
+    )
+
+    assert response.status_code == 200
+
+    document_id = response.json()["document"]["id"]
+
+    with TestingSessionLocal() as db:
+        reminders = db.query(Reminder).filter(
+            Reminder.item_id == document_id
+        ).all()
+
+        assert len(reminders) == 0
+
+def test_process_due_reminder_sends_email_and_creates_notification(
+    client,
+    monkeypatch
+):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Reminder Test User",
+            "email": "reminder@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "reminder@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.post(
+        "/documents",
+        headers=headers,
+        json={
+            "name": "Passport",
+            "expiry_date": (date.today() + timedelta(days=60)).isoformat()
+        }
+    )
+
+    assert response.status_code == 200
+
+    document_id = response.json()["document"]["id"]
+
+    with TestingSessionLocal() as db:
+        reminder = db.query(Reminder).filter(
+            Reminder.item_id == document_id,
+            Reminder.status == "pending"
+        ).first()
+
+        reminder.reminder_date = datetime.now(ZoneInfo("Asia/Kolkata")) - timedelta(minutes=5)
+        db.commit()
+
+        sent_emails = []
+
+        def mock_send_email(to_email, subject, body):
+            sent_emails.append({
+                "to_email": to_email,
+                "subject": subject,
+                "body": body
+            })
+
+        monkeypatch.setattr(
+            "app.services.reminder_service.send_reminder_email",
+            mock_send_email
+        )
+
+        process_due_reminders(db)
+
+        db.refresh(reminder)
+
+        notification = db.query(Notification).filter(
+            Notification.item_id == document_id
+        ).first()
+
+        assert reminder.status == "sent"
+        assert len(sent_emails) == 1
+        assert sent_emails[0]["to_email"] == "reminder@example.com"
+        assert notification is not None
+        assert notification.user_id is not None
+        assert notification.is_read is False
+
+def test_failed_reminder_email_keeps_reminder_pending(
+    client,
+    monkeypatch
+):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Email Failure User",
+            "email": "failure@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": "failure@example.com",
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+
+    response = client.post(
+        "/documents",
+        headers=headers,
+        json={
+            "name": "Driving Licence",
+            "expiry_date": (
+                date.today() + timedelta(days=60)
+            ).isoformat()
+        }
+    )
+
+    assert response.status_code == 200
+
+    document_id = response.json()["document"]["id"]
+
+    with TestingSessionLocal() as db:
+        reminder = db.query(Reminder).filter(
+            Reminder.item_id == document_id,
+            Reminder.status == "pending"
+        ).first()
+
+        reminder.reminder_date = (
+            datetime.now(ZoneInfo("Asia/Kolkata"))
+            - timedelta(minutes=5)
+        )
+
+        db.commit()
+
+        def mock_send_email(to_email, subject, body):
+            raise RuntimeError("SMTP connection failed")
+
+        monkeypatch.setattr(
+            "app.services.reminder_service.send_reminder_email",
+            mock_send_email
+        )
+
+        process_due_reminders(db)
+
+        db.refresh(reminder)
+
+        notification = db.query(Notification).filter(
+            Notification.item_id == document_id
+        ).first()
+
+        assert reminder.status == "pending"
+        assert notification is None
