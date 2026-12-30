@@ -9,6 +9,7 @@ from app.database.dependencies import get_db
 from app.api.routes.auth import router as auth_router
 from app.api.routes.documents import router as documents_router
 from app.api.routes.categories import router as categories_router
+from app.api.routes.notifications import router as notifications_router
 
 from app.services.scheduler_service import (
     start_scheduler,
@@ -36,6 +37,7 @@ app = FastAPI(
 app.include_router(auth_router)
 app.include_router(documents_router)
 app.include_router(categories_router)
+app.include_router(notifications_router)
 
 
 @app.get("/")

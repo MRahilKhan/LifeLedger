@@ -194,18 +194,27 @@ Requirements:
 * Initially mark new notifications as unread.
 * Preserve notifications when their associated document is deleted.
 
-Planned API functionality:
+Implemented API functionality:
 
-* Retrieve user notifications.
-* Retrieve individual notifications.
+* Retrieve notifications belonging to the authenticated user.
+* Retrieve the unread notification count.
 * Mark notifications as read.
-* Support user-specific notification access.
+* Return notifications in latest-first order.
+* Restrict notification access to the owning user.
+* Return HTTP 404 when attempting to mark an unknown or another user's notification as read.
+* Allow already-read notifications to be marked as read successfully.
+
+API endpoints:
+
+* GET /notifications
+* GET /notifications/unread-count
+* PATCH /notifications/{notification_id}/read
 
 Status:
 
 * Notification database model: Implemented.
 * Automatic notification creation: Implemented.
-* Notification retrieval and management APIs: Planned.
+* Notification retrieval and management APIs: Implemented.
 
 2.9 Renewal History
 
@@ -321,12 +330,15 @@ The implemented scope includes:
 * Reminder rescheduling and cancellation.
 * SMTP email service implementation.
 * In-app notification creation.
+* Notification retrieval and ordering.
+* Unread notification count.
+* Marking notifications as read.
+* Notification ownership and authentication.
 * APScheduler background processing.
 * Automated API and reminder testing.
 
 The following features remain outside the currently implemented scope:
 
-* Notification retrieval and management APIs.
 * Renewal-history API operations.
 * Dashboard statistics.
 * Frontend interface.
@@ -364,6 +376,10 @@ Reminder rescheduling and cancellation	Implemented
 Automatic reminder processing	Implemented
 SMTP email service	Implemented
 In-app notification creation	Implemented
+Notification retrieval API	Implemented
+Unread notification count API	Implemented
+Mark notification as read API	Implemented
+Notification ownership validation	Implemented
 APScheduler integration	Implemented
 FastAPI scheduler lifecycle integration	Implemented
 Automated reminder processing tests	Implemented
@@ -383,7 +399,6 @@ The presence of a model does not necessarily mean its complete business function
 
 5.3 Planned
 
-* Notification retrieval and management APIs.
 * Renewal-history operations.
 * Dashboard statistics.
 * Document filtering and pagination.
@@ -415,10 +430,10 @@ Command:
 python -m pytest -v
 
 Metric	Result
-Total tests	49
-Passed	49
-Failed	0
-Execution time	5.85 seconds
+Total tests     56
+Passed          56
+Failed          0
+Execution time  6.96 seconds
 
 Additional reminder scenarios tested:
 
@@ -439,7 +454,7 @@ Note: Automated email tests use mocked SMTP delivery. Actual Gmail delivery has 
 
 After the core backend functionality is stable, the application can be extended with:
 
-1. Notification retrieval and management APIs.
+1. Notification pagination and deletion.
 2. Document renewal tracking.
 3. Dashboard and reporting.
 4. Advanced search and filtering.

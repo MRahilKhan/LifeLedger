@@ -2056,3 +2056,214 @@ def test_failed_reminder_email_keeps_reminder_pending(
 
         assert reminder.status == "pending"
         assert notification is None
+def create_notification_test_user(client, email):
+    client.post(
+        "/auth/register",
+        json={
+            "full_name": "Notification Test User",
+            "email": email,
+            "password": "TestPassword123!"
+        }
+    )
+
+    login_response = client.post(
+        "/auth/login",
+        json={
+            "email": email,
+            "password": "TestPassword123!"
+        }
+    )
+
+    token = login_response.json()["access_token"]
+
+    return {
+        "Authorization": f"Bearer {token}"
+    }
+
+
+def create_test_notification(user_id, message, is_read=False):
+    with TestingSessionLocal() as db:
+        notification = Notification(
+            user_id=user_id,
+            message=message,
+            is_read=is_read
+        )
+
+        db.add(notification)
+        db.commit()
+        db.refresh(notification)
+
+        return notification.id
+
+
+def test_get_notifications(client):
+    headers = create_notification_test_user(
+        client,
+        "notifications@example.com"
+    )
+
+    # User ID will be retrieved from the authenticated user.
+    user_response = client.get(
+        "/auth/me",
+        headers=headers
+    )
+
+    user_id = user_response.json()["id"]
+
+    create_test_notification(
+        user_id,
+        "Passport expiry reminder"
+    )
+
+    response = client.get(
+        "/notifications",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+    assert len(response.json()) == 1
+    assert response.json()[0]["message"] == "Passport expiry reminder"
+
+
+def test_get_unread_notification_count(client):
+    headers = create_notification_test_user(
+        client,
+        "unread@example.com"
+    )
+
+    user_id = client.get(
+        "/auth/me",
+        headers=headers
+    ).json()["id"]
+
+    create_test_notification(
+        user_id,
+        "Notification 1",
+        is_read=False
+    )
+
+    create_test_notification(
+        user_id,
+        "Notification 2",
+        is_read=False
+    )
+
+    create_test_notification(
+        user_id,
+        "Notification 3",
+        is_read=True
+    )
+
+    response = client.get(
+        "/notifications/unread-count",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["unread_count"] == 2
+
+
+def test_mark_notification_as_read(client):
+    headers = create_notification_test_user(
+        client,
+        "markread@example.com"
+    )
+
+    user_id = client.get(
+        "/auth/me",
+        headers=headers
+    ).json()["id"]
+
+    notification_id = create_test_notification(
+        user_id,
+        "Passport expiry reminder"
+    )
+
+    response = client.patch(
+        f"/notifications/{notification_id}/read",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_read"] is True
+
+
+def test_mark_already_read_notification(client):
+    headers = create_notification_test_user(
+        client,
+        "alreadyread@example.com"
+    )
+
+    user_id = client.get(
+        "/auth/me",
+        headers=headers
+    ).json()["id"]
+
+    notification_id = create_test_notification(
+        user_id,
+        "Already read notification",
+        is_read=True
+    )
+
+    response = client.patch(
+        f"/notifications/{notification_id}/read",
+        headers=headers
+    )
+
+    assert response.status_code == 200
+    assert response.json()["is_read"] is True
+
+
+def test_mark_invalid_notification_as_read(client):
+    headers = create_notification_test_user(
+        client,
+        "invalidnotification@example.com"
+    )
+
+    response = client.patch(
+        "/notifications/999999/read",
+        headers=headers
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Notification not found"
+
+
+def test_user_cannot_access_other_users_notification(client):
+    headers_a = create_notification_test_user(
+        client,
+        "notificationusera@example.com"
+    )
+
+    user_a_id = client.get(
+        "/auth/me",
+        headers=headers_a
+    ).json()["id"]
+
+    notification_id = create_test_notification(
+        user_a_id,
+        "Private notification"
+    )
+
+    headers_b = create_notification_test_user(
+        client,
+        "notificationuserb@example.com"
+    )
+
+    response = client.patch(
+        f"/notifications/{notification_id}/read",
+        headers=headers_b
+    )
+
+    assert response.status_code == 404
+    assert response.json()["detail"] == "Notification not found"
+
+
+def test_notifications_require_authentication(client):
+    response = client.get("/notifications")
+
+    assert response.status_code == 401
+
+    response = client.get("/notifications/unread-count")
+
+    assert response.status_code == 401

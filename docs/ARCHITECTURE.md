@@ -36,12 +36,12 @@ Reminder processing	Implemented
 SMTP email service	Implemented
 In-app notification creation	Implemented
 APScheduler integration	Implemented
-Notification retrieval APIs	Planned
+Notification retrieval and management APIs  Implemented
 Renewal-history operations	Planned
 Frontend interface	Planned
 Dashboard functionality	Planned
 
-The reminder, notification and renewal-history database models are implemented. Automatic reminder generation, processing and notification creation are also implemented. Notification retrieval and renewal-history API workflows remain planned.
+The reminder, notification and renewal-history database models are implemented. Automatic reminder generation, processing, notification creation and notification management APIs are implemented. Renewal-history API workflows remain planned.
 
 ⸻
 
@@ -59,6 +59,7 @@ Current route modules:
 Module	Responsibility
 auth.py	User registration, login and profile retrieval
 categories.py	Category creation, retrieval, updating and deletion
+notifications.py     Notification retrieval, unread count and read-status management
 documents.py	Document creation, retrieval, updating and deletion
 
 Responsibilities:
@@ -82,6 +83,7 @@ Current schema modules:
 * user.py
 * category.py
 * document.py
+* notification.py
 
 Responsibilities:
 
@@ -159,7 +161,7 @@ RenewalHistory	renewal_history	Stores document renewal records
 
 The application currently uses User, Category and Item models in its API operations.
 
-Reminder and Notification models are used by the automatic reminder processing workflow.
+Reminder and Notification models are used by the automatic reminder processing workflow. Notification records are also accessed through authenticated notification API endpoints.
 
 RenewalHistory is currently available at the database-model level.
 
@@ -552,7 +554,7 @@ New notifications are initially marked as unread.
 
 The notification is stored in the notifications table.
 
-Notification retrieval and management APIs are not yet implemented.
+Notification retrieval and management APIs are implemented through the notifications route module.
 
 6.6 Background Scheduler
 
@@ -597,7 +599,7 @@ Current implementation limitations:
 * Actual Gmail SMTP delivery has not yet been independently verified.
 * Exactly-once email delivery is not guaranteed if email succeeds but the subsequent database transaction fails.
 * Email retries currently occur through subsequent scheduler executions when reminders remain pending.
-* Notification retrieval APIs are not yet available.
+* Notification pagination and deletion endpoints are not currently implemented.
 
 ⸻
 
@@ -613,6 +615,7 @@ LifeLedger/
 |   |   +-- routes/
 |   |       +-- auth.py
 |   |       +-- categories.py
+|   |       +-- notifications.py
 |   |       +-- documents.py
 |   |
 |   +-- core/
@@ -730,7 +733,7 @@ Pytest is used to verify application behaviour, including:
 
 The following components are potential extensions to the current backend.
 
-1. Notification APIs: Add endpoints for retrieving notifications, marking them as read and managing notification records.
+1. Notification API improvements: Consider adding pagination and notification deletion support.
 2. Renewal History: Implement document renewal operations and renewal-history tracking.
 3. Frontend: Develop a user interface for managing documents and categories.
 4. Dashboard: Provide document statistics and upcoming expiry summaries.

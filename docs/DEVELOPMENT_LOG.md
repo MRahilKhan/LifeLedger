@@ -207,7 +207,7 @@ After successful email delivery:
 * New notifications are initially marked as unread.
 * The corresponding reminder is marked as sent.
 
-Notification retrieval APIs have not yet been implemented.
+Notification retrieval and management APIs are implemented in app/api/routes/notifications.py.
 
 Reminder processing
 
@@ -251,7 +251,7 @@ Known limitations
 * Email delivery has not yet been verified using a real Gmail account.
 * Exactly-once email delivery is not guaranteed if email succeeds but the subsequent database transaction fails.
 * Automatic retries currently occur through subsequent scheduler executions when a reminder remains pending.
-* Notification retrieval and management APIs are not yet implemented.
+* Notification pagination and deletion APIs are not yet implemented.
 * The scheduler requires the application to remain running.
 
 2.6 Frontend Development
@@ -301,6 +301,10 @@ Test coverage includes:
 * Documents without expiry dates.
 * Successful reminder email processing.
 * In-app notification creation.
+* Notification retrieval and latest-first ordering.
+* Unread notification count.
+* Marking notifications as read.
+* Notification ownership and authentication.
 * Email failure handling.
 
 3. Testing History
@@ -313,25 +317,26 @@ Document validation milestone	30	97%
 Expanded API test suite	39	99%
 Name validation milestone	41	Not remeasured
 Document expiry-status milestone	42	Not remeasured
-Automatic reminder milestone	49	Not remeasured
+Automatic reminder milestone    49      Not remeasured
+Notification API milestone      56      Not remeasured
 
 These are historical results, not separate current test counts.
 
 3.2 Latest Confirmed Test Results
 
-Date: 29 December 2026
+Date: 30 December 2026
 
 Command:
 
 python -m pytest -v
 
-Metric	Result
-Total tests	49
-Passed	49
-Failed	0
-Execution time	5.85 seconds
+Metric  Result
+Total tests     56
+Passed          56
+Failed          0
+Execution time  6.96 seconds
 
-Latest confirmed full test execution: 49 tests passed.
+Latest confirmed full test execution: 56 tests passed.
 
 Previously measured main-process code coverage: 99%.
 
@@ -347,7 +352,13 @@ Preservation of sent reminders	Passed
 No reminders without expiry date	Passed
 Successful email processing	Passed
 In-app notification creation	Passed
-Email failure handling	Passed
+Email failure handling                  Passed
+Notification retrieval and ordering    Passed
+Unread notification count              Passed
+Mark notification as read              Passed
+Already-read notification handling     Passed
+Notification ownership validation      Passed
+Notification authentication             Passed
 
 Email sending was mocked during automated tests. Real SMTP delivery has not yet been verified.
 
@@ -386,7 +397,7 @@ The HTTPX-related dependency update resolved the previously observed Starlette/T
 
 5. Version Control and Repository
 
-Status: Reminder feature changes are currently local and uncommitted.
+Status: Automatic reminder implementation is committed and pushed. Notification Management API changes are currently local and uncommitted.
 
 Completed:
 
@@ -404,7 +415,7 @@ Completed:
 
 Latest confirmed pushed commit:
 
-e1a0238 — Add dynamic document expiry status
+9e95be8 — Add automatic document expiry reminders
 
 Repository:
 
@@ -412,15 +423,11 @@ https://github.com/MRahilKhan/LifeLedger
 
 Current local, uncommitted changes include:
 
-* SMTP configuration.
-* Email service.
-* Automatic reminder generation and rescheduling integration.
-* Reminder processing.
-* APScheduler integration.
-* FastAPI lifespan integration.
-* Reminder processing tests.
-* Dependency updates.
-* Documentation updates in progress.
+* Notification API routes.
+* Notification response schemas.
+* Notification API tests.
+* Notification router registration.
+* Notification-related documentation updates.
 
 Local .env contains private configuration and must never be committed or pushed.
 
@@ -439,12 +446,12 @@ Recently completed work:
 * In-app notification creation during reminder processing.
 * APScheduler integration.
 * FastAPI scheduler lifecycle integration.
-* Full test suite verification: 49 passed.
+* Full test suite verification: 56 passed.
 
 Next development priorities:
 
 1. Verify actual Gmail SMTP email delivery.
-2. Implement notification retrieval and management APIs.
+2. Complete review and commit of Notification Management APIs.
 3. Add renewal-history operations.
 4. Develop dashboard functionality.
 5. Start frontend development after backend functionality is sufficiently stable.
